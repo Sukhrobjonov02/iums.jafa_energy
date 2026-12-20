@@ -50,6 +50,19 @@
    a second border around every group, which is what made the sider read as a stack of green
    boxes. Ant Design already styles a dark menu; it only needed to be told the colours. */
 
+/* Sidebar group headings read as small caps labels, like section names, not as menu items. */
+.iums-menu .ant-menu-item-group-title {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  padding-top: 14px !important;
+}
+.iums-menu-rule {
+  height: 1px;
+  background: #E7EAEE;
+  margin: 4px 6px;
+}
+
 /* Mobile responsive utilities */
 @media (max-width: 767px) {
   /* Adjust Ant Design card titles for mobile */
