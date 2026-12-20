@@ -46,6 +46,83 @@ export interface UnifiedSolarRevenue {
   lifetime: number;
 }
 
+export type FleetVendor = 'HopeCloud' | 'SolisCloud' | 'Huawei';
+
+/** One plant in the fleet, whatever vendor it reports through. */
+export interface FleetStation {
+  key: string;
+  vendor: FleetVendor;
+  /** The vendor's own id: HopeCloud plant id, SolisCloud station id, Huawei plant code. */
+  id: string;
+  name: string;
+  address: string | null;
+  kwp: number | null;
+  online: boolean;
+  nowKw: number;
+  todayKwh: number;
+  monthKwh: number;
+  totalKwh: number;
+  /** Absent from backends older than 2026-12-20. */
+  openAlarms: number | null;
+  lastUpdate: string | null;
+}
+
+const numOr = (v: unknown, fallback = 0) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : fallback;
+};
+const alarmsOf = (s: any): number | null => (s?.openAlarms === undefined ? null : numOr(s.openAlarms));
+
+/** The three vendors' station arrays flattened into one list. FSolar is the office bench, not a plant. */
+function fleetFrom(backendData: any): FleetStation[] {
+  const hope: FleetStation[] = (backendData.hopecloud?.stations ?? []).map((s: any) => ({
+    key: `hopecloud:${s.id}`,
+    vendor: 'HopeCloud',
+    id: String(s.id),
+    name: s.name ?? `HopeCloud ${s.id}`,
+    address: s.address ?? null,
+    kwp: numOr(s.kwp) || null,
+    online: s.status === 1,
+    nowKw: numOr(s.nowKw),
+    todayKwh: numOr(s.todayKwh),
+    monthKwh: numOr(s.monKwh),
+    totalKwh: numOr(s.sumKwh),
+    openAlarms: alarmsOf(s),
+    lastUpdate: s.dataAsOf ?? s.updateTime ?? null,
+  }));
+  const solis: FleetStation[] = (backendData.soliscloud?.stations ?? []).map((s: any) => ({
+    key: `soliscloud:${s.id}`,
+    vendor: 'SolisCloud',
+    id: String(s.id),
+    name: s.name ?? `SolisCloud ${s.id}`,
+    address: s.address || [s.city, s.country].filter(Boolean).join(', ') || null,
+    kwp: numOr(s.installedCapacity) || null,
+    online: s.state === 1,
+    nowKw: numOr(s.pac),
+    todayKwh: numOr(s.eToday),
+    monthKwh: numOr(s.eMonth),
+    totalKwh: numOr(s.eTotal),
+    openAlarms: alarmsOf(s),
+    lastUpdate: s.lastSyncedAt ?? null,
+  }));
+  const huawei: FleetStation[] = (backendData.huawei?.stations ?? []).map((s: any) => ({
+    key: `huawei:${s.plantCode}`,
+    vendor: 'Huawei',
+    id: String(s.plantCode),
+    name: s.name ?? s.plantCode,
+    address: s.address ?? null,
+    kwp: numOr(s.capacityKw) || null,
+    online: !!s.online,
+    nowKw: numOr(s.nowKw),
+    todayKwh: numOr(s.todayKwh),
+    monthKwh: numOr(s.monthKwh),
+    totalKwh: numOr(s.totalKwh),
+    openAlarms: alarmsOf(s),
+    lastUpdate: s.lastReadingAt ?? null,
+  }));
+  return [...hope, ...solis, ...huawei];
+}
+
 export interface UnifiedSolarSummary {
   totalStations: number;
   totalDevices: number;
@@ -63,6 +140,8 @@ export interface UnifiedSolarSummary {
   /** True when any contributing provider is not fresh */
   stale: boolean;
   providersHealth?: ProviderSyncHealth[];
+  /** Every plant across HopeCloud, SolisCloud and Huawei. */
+  stations: FleetStation[];
 }
 
 /** Freshness keys added by the backend; older backends omit them, so every field is optional. */
@@ -237,6 +316,7 @@ class UnifiedSolarService {
         providersHealth: Array.isArray(backendData.summary?.providersHealth)
           ? (backendData.summary.providersHealth as ProviderSyncHealth[])
           : undefined,
+        stations: fleetFrom(backendData),
       };
     } catch (error) {
       console.error('Error fetching unified solar data:', error);

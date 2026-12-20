@@ -1,73 +1,78 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Col, Input, Progress, Row, Segmented, Skeleton, Table, Tooltip, message } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import {
-  Card,
-  Row,
-  Col,
-  Statistic,
-  Typography,
-  Space,
-  Spin,
-  Alert,
-  Badge,
-  Tag,
-  Divider,
-  Progress,
-  Table,
-  Button,
-  message,
-} from 'antd';
-import {
-  ThunderboltOutlined,
-  ReloadOutlined,
-  DashboardOutlined,
   AlertOutlined,
+  ApiOutlined,
+  AppstoreOutlined,
+  CalendarOutlined,
+  CheckCircleFilled,
   DatabaseOutlined,
-  CloudServerOutlined,
-  SunOutlined,
-  FireOutlined,
-  SafetyOutlined,
-  RiseOutlined,
-  FallOutlined,
-  CheckCircleOutlined,
-  WarningOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  ThunderboltOutlined,
+  ClusterOutlined,
+  FieldTimeOutlined,
 } from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { unifiedSolarService } from '../../service/unified-solar.service';
-import type { UnifiedSolarSummary, UnifiedSolarData } from '../../service/unified-solar.service';
+import type { FleetStation, FleetVendor, UnifiedSolarSummary } from '../../service/unified-solar.service';
 import { hopeCloudService } from '../../service/hopecloud.service';
 import { solisCloudService } from '../../service/soliscloud.service';
 import fsolarService from '../../service/fsolar.service';
-import DataAsOf, { relativeAge } from '../../components/DataAsOf';
 import ForecastCard from '../../components/forecast/ForecastCard';
 import RevenueCard from '../../components/RevenueCard';
+import { Panel, StatTile, StatusPill, VendorBadge } from '../../components/kit';
+import { agoUz } from '../../components/kit/time';
+import { VENDOR_COLOR, VENDOR_HOME, type VendorName } from '../../theme/vendors';
+import { TEXT_MUTED } from '../../theme/tokens';
 
-const { Title, Text } = Typography;
+const fmt = (n: number, digits = 1) =>
+  n.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(',', '.');
 
+type StatusFilter = 'all' | 'online' | 'offline' | 'alarms';
+
+/** Where a row of the station list opens: the vendor's own page for that plant. */
+const stationPath = (s: FleetStation) =>
+  s.vendor === 'SolisCloud' ? `/admin/soliscloud/stations/${s.id}` : VENDOR_HOME[s.vendor];
+
+/**
+ * The fleet at a glance, after Deye Cloud's console: a strip of five figures, then every plant
+ * from every vendor in one list that can be filtered by state and vendor, then the vendors'
+ * own health, money and the forecast.
+ *
+ * The plants report through three platforms (SolisCloud, HopeCloud, Huawei) that the backend
+ * already merges; the list keeps the vendor visible as a badge, and compares plants by
+ * kWh per kWp so a 10 kW roof and an 80 kW one can be read side by side.
+ */
 const Dashboard: React.FC = () => {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [solarData, setSolarData] = useState<UnifiedSolarSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [vendorRefreshing, setVendorRefreshing] = useState(false);
-
-  useEffect(() => {
-    fetchDashboardData();
-    // Refresh data every 5 minutes
-    const interval = setInterval(fetchDashboardData, 5 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, []);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [vendorFilter, setVendorFilter] = useState<FleetVendor | 'all'>('all');
+  const [query, setQuery] = useState('');
 
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
       setError(null);
-      const data = await unifiedSolarService.getUnifiedSolarData();
-      setSolarData(data);
-    } catch (error: any) {
-      console.error('Failed to fetch dashboard data:', error);
-      setError(error?.message || 'Failed to load solar data');
+      setSolarData(await unifiedSolarService.getUnifiedSolarData());
+    } catch (err: any) {
+      console.error('Failed to fetch dashboard data:', err);
+      setError(err?.message || "Ma'lumotni olib bo'lmadi");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchDashboardData();
+    const interval = setInterval(fetchDashboardData, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Best-effort: each vendor sync is independent, so one failing must not block the others.
   const refreshFromVendor = async () => {
@@ -78,511 +83,399 @@ const Dashboard: React.FC = () => {
         solisCloudService.triggerDbSync({ types: ['stations', 'inverters'] }),
         fsolarService.triggerDbSync({ types: ['energy'] }),
       ]);
-      const accepted = results.filter(r => r.status === 'fulfilled').length;
+      const accepted = results.filter((r) => r.status === 'fulfilled').length;
       await fetchDashboardData();
-      if (accepted === results.length) {
-        message.success(`All ${accepted} vendors accepted the refresh`);
-      } else if (accepted > 0) {
-        message.warning(`${accepted} of ${results.length} vendors accepted the refresh; the rest still show stored data`);
-      } else {
-        message.error('No vendor accepted the refresh; showing stored data');
-      }
+      if (accepted === results.length) message.success('Barcha vendorlar yangilashni qabul qildi');
+      else if (accepted > 0)
+        message.warning(`${results.length} tadan ${accepted} ta vendor yangilandi, qolganlari saqlangan ma'lumotda`);
+      else message.error("Hech bir vendor javob bermadi, saqlangan ma'lumot ko'rsatilmoqda");
     } finally {
       setVendorRefreshing(false);
     }
   };
 
-  const getProviderColor = (provider: string) => {
-    switch (provider) {
-      case 'HopeCloud':
-        return '#1890ff';
-      case 'SolisCloud':
-        return '#52c41a';
-      case 'FSolar':
-        return '#fa8c16';
-      case 'Huawei':
-        return '#cf1322';
-      default:
-        return '#722ed1';
-    }
-  };
+  const stations = useMemo(() => solarData?.stations ?? [], [solarData]);
 
-  const getProviderIcon = (provider: string) => {
-    switch (provider) {
-      case 'HopeCloud':
-        return <CloudServerOutlined />;
-      case 'SolisCloud':
-        return <SunOutlined />;
-      case 'FSolar':
-        return <ThunderboltOutlined />;
-      case 'Huawei':
-        return <SafetyOutlined />;
-      default:
-        return <DashboardOutlined />;
-    }
-  };
+  const counts = useMemo(
+    () => ({
+      all: stations.length,
+      online: stations.filter((s) => s.online).length,
+      offline: stations.filter((s) => !s.online).length,
+      alarms: stations.filter((s) => (s.openAlarms ?? 0) > 0).length,
+    }),
+    [stations],
+  );
+  const hasAlarmCounts = stations.some((s) => s.openAlarms !== null);
+
+  const vendorsPresent = useMemo(
+    () => (['SolisCloud', 'HopeCloud', 'Huawei'] as FleetVendor[]).filter((v) => stations.some((s) => s.vendor === v)),
+    [stations],
+  );
+
+  // Today's yield per kWp, and the best of the day, so each bar reads against the fleet.
+  const yieldOf = (s: FleetStation) => (s.kwp ? s.todayKwh / s.kwp : null);
+  const bestYield = useMemo(
+    () => Math.max(0.01, ...stations.map((s) => yieldOf(s) ?? 0)),
+    [stations],
+  );
+  const medianYield = useMemo(() => {
+    const ys = stations.map(yieldOf).filter((y): y is number => y !== null && y > 0).sort((a, b) => a - b);
+    return ys.length ? ys[Math.floor(ys.length / 2)] : 0;
+  }, [stations]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return stations
+      .filter((s) => vendorFilter === 'all' || s.vendor === vendorFilter)
+      .filter((s) =>
+        statusFilter === 'all'
+          ? true
+          : statusFilter === 'online'
+            ? s.online
+            : statusFilter === 'offline'
+              ? !s.online
+              : (s.openAlarms ?? 0) > 0,
+      )
+      .filter((s) => !q || s.name.toLowerCase().includes(q) || (s.address ?? '').toLowerCase().includes(q))
+      .sort((a, b) => Number(a.online) - Number(b.online) || (b.openAlarms ?? 0) - (a.openAlarms ?? 0) || a.name.localeCompare(b.name));
+  }, [stations, vendorFilter, statusFilter, query]);
 
   if (loading && !solarData) {
     return (
-      <div style={{ padding: '24px', textAlign: 'center', minHeight: '400px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <Space direction="vertical" size="large">
-          <Spin size="large" />
-          <Text>Loading solar energy data from all providers...</Text>
-        </Space>
+      <div style={{ display: 'grid', gap: 16 }}>
+        <Skeleton.Button active block style={{ height: 96 }} />
+        <Skeleton active paragraph={{ rows: 10 }} />
       </div>
     );
   }
 
-  if (error) {
+  if (error || !solarData) {
     return (
-      <div style={{ padding: '24px' }}>
-        <Alert
-          message="Error Loading Dashboard"
-          description={error}
-          type="error"
-          showIcon
-          action={
-            <a onClick={fetchDashboardData} style={{ cursor: 'pointer' }}>
-              Retry
-            </a>
-          }
-        />
-      </div>
+      <Alert
+        type="error"
+        showIcon
+        message="Bosh sahifa yuklanmadi"
+        description={error ?? undefined}
+        action={<Button onClick={fetchDashboardData}>Qayta urinish</Button>}
+      />
     );
   }
 
-  if (!solarData) {
-    return null;
-  }
+  const installedKwp = stations.reduce((acc, s) => acc + (s.kwp ?? 0), 0);
 
-  // Prepare chart data
-  const energyChartData = solarData.providers.map(p => ({
-    provider: p.provider,
-    value: p.energy.today,
-    type: 'Today',
-  })).concat(
-    solarData.providers.map(p => ({
-      provider: p.provider,
-      value: p.energy.total,
-      type: 'Lifetime',
-    }))
-  );
+  const columns: ColumnsType<FleetStation> = [
+    {
+      title: 'Stansiya',
+      key: 'name',
+      sorter: (a, b) => a.name.localeCompare(b.name),
+      render: (_, s) => (
+        <div style={{ minWidth: 180 }}>
+          <div style={{ fontWeight: 500, color: '#111827' }}>{s.name}</div>
+          <div style={{ fontSize: 12, color: TEXT_MUTED, maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {s.address || '—'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Vendor',
+      key: 'vendor',
+      render: (_, s) => <VendorBadge vendor={s.vendor} compact />,
+    },
+    {
+      title: 'Aloqa',
+      key: 'online',
+      render: (_, s) =>
+        s.online ? (
+          <StatusPill tone="ok">Onlayn</StatusPill>
+        ) : (
+          <StatusPill tone="off" tooltip={`Oxirgi ma'lumot: ${agoUz(s.lastUpdate)}`}>
+            Oflayn
+          </StatusPill>
+        ),
+    },
+    {
+      title: 'Alarm',
+      key: 'alarms',
+      sorter: (a, b) => (a.openAlarms ?? 0) - (b.openAlarms ?? 0),
+      render: (_, s) =>
+        s.openAlarms === null ? (
+          <span style={{ color: TEXT_MUTED }}>—</span>
+        ) : s.openAlarms > 0 ? (
+          <StatusPill tone="bad">{s.openAlarms} ta</StatusPill>
+        ) : (
+          <span style={{ color: '#16A34A', fontSize: 12 }}>
+            <CheckCircleFilled /> Yo'q
+          </span>
+        ),
+    },
+    {
+      title: 'Quvvat (kWp)',
+      key: 'kwp',
+      align: 'right',
+      sorter: (a, b) => (a.kwp ?? 0) - (b.kwp ?? 0),
+      render: (_, s) => (s.kwp ? fmt(s.kwp, s.kwp % 1 ? 1 : 0) : '—'),
+    },
+    {
+      title: 'Hozir (kW)',
+      key: 'now',
+      align: 'right',
+      sorter: (a, b) => a.nowKw - b.nowKw,
+      render: (_, s) => fmt(s.nowKw, 2),
+    },
+    {
+      title: 'Bugun (kWh)',
+      key: 'today',
+      align: 'right',
+      sorter: (a, b) => a.todayKwh - b.todayKwh,
+      render: (_, s) => <strong>{fmt(s.todayKwh)}</strong>,
+    },
+    {
+      title: (
+        <Tooltip title="Bugungi ishlab chiqarish har 1 kWp panelga. Turli kattalikdagi stansiyalarni solishtirish uchun. Kunning eng yaxshisiga nisbatan chiziq.">
+          kWh / kWp
+        </Tooltip>
+      ),
+      key: 'yield',
+      sorter: (a, b) => (yieldOf(a) ?? -1) - (yieldOf(b) ?? -1),
+      render: (_, s) => {
+        const y = yieldOf(s);
+        if (y === null || (!s.online && y === 0)) return <span style={{ color: TEXT_MUTED }}>—</span>;
+        const low = medianYield > 0 && y < medianYield * 0.6;
+        return (
+          <Tooltip title={low ? "Bugun boshqa stansiyalardan ancha past ishlayapti" : undefined}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 140 }}>
+              <Progress
+                percent={Math.min(100, (y / bestYield) * 100)}
+                showInfo={false}
+                size="small"
+                strokeColor={low ? '#F59E0B' : '#10B981'}
+                style={{ flex: 1, margin: 0 }}
+              />
+              <span style={{ fontSize: 12, width: 34, textAlign: 'right', color: low ? '#B45309' : '#374151' }}>
+                {fmt(y, 2)}
+              </span>
+            </div>
+          </Tooltip>
+        );
+      },
+    },
+  ];
 
-  const powerDistribution = solarData.providers
-    .filter(p => p.power.current > 0)
-    .map(p => ({
-      provider: p.provider,
-      value: p.power.current,
-    }));
-
-  const deviceStatusData = solarData.providers.flatMap(p => [
-    { provider: p.provider, status: 'Online', count: p.devices.online },
-    { provider: p.provider, status: 'Offline', count: p.devices.offline },
-    { provider: p.provider, status: 'Warning', count: p.devices.warning },
-  ]).filter(d => d.count > 0);
+  const statusChips: { key: StatusFilter; label: string; count: number; color: string }[] = [
+    { key: 'all', label: 'Jami', count: counts.all, color: '#111827' },
+    { key: 'online', label: 'Onlayn', count: counts.online, color: '#16A34A' },
+    { key: 'offline', label: 'Oflayn', count: counts.offline, color: '#6B7280' },
+    ...(hasAlarmCounts ? [{ key: 'alarms' as StatusFilter, label: 'Alarmli', count: counts.alarms, color: '#DC2626' }] : []),
+  ];
 
   return (
-    <div style={{ padding: '24px', background: '#f5f5f5', minHeight: 'calc(100vh - 64px)' }}>
-      <Space direction="vertical" size={24} style={{ width: '100%' }}>
-        {/* Page Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <Title level={2} style={{ margin: 0, marginBottom: 4, display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <DashboardOutlined style={{ color: '#52c41a' }} />
-              Unified Solar Energy Dashboard
-            </Title>
-            <Space size="middle" wrap>
-              <Text type="secondary">
-                Monitoring across HopeCloud, SolisCloud, Huawei and FSolar providers
-              </Text>
-              <DataAsOf
-                timestamp={solarData.lastUpdate}
-                status={!solarData.stale && solarData.lastUpdate ? 'fresh' : undefined}
-              />
-            </Space>
-          </div>
-          <Button icon={<ReloadOutlined />} loading={vendorRefreshing} onClick={refreshFromVendor}>
-            Refresh from vendor
-          </Button>
+    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      {/* Freshness and refresh */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 12, color: TEXT_MUTED }}>
+          <DatabaseOutlined />
+          Ma'lumot: {agoUz(solarData.lastUpdate)}
+          {solarData.stale && <StatusPill tone="warn">Ba'zi vendorlar orqada</StatusPill>}
         </div>
-        {solarData.stale && (
-          <Alert
-            type="warning"
-            showIcon
-            closable
-            message="Showing last stored data"
-            description={`The newest data we hold is from ${relativeAge(solarData.lastUpdate)}; the vendor connection is behind. Numbers below are the most recent we have.`}
+        <Button icon={<ReloadOutlined />} loading={vendorRefreshing} onClick={refreshFromVendor}>
+          Vendorlardan yangilash
+        </Button>
+      </div>
+
+      {/* Fleet figures */}
+      <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 45%), 1fr))' }}>
+        {[
+          {
+            icon: <ThunderboltOutlined />,
+            label: 'Hozirgi quvvat',
+            value: fmt(solarData.totalCurrentPower, 1),
+            unit: 'kW',
+            color: '#3B82F6',
+          },
+          {
+            icon: <AppstoreOutlined />,
+            label: "O'rnatilgan quvvat",
+            value: fmt(installedKwp, 0),
+            unit: 'kWp',
+            color: '#8B5CF6',
+            hint: `${counts.all} ta stansiya`,
+          },
+          {
+            icon: <FieldTimeOutlined />,
+            label: 'Bugun ishlab chiqarildi',
+            value: fmt(solarData.totalEnergyToday, 1),
+            unit: 'kWh',
+            color: '#06B6D4',
+            hint: solarData.revenue ? `${Math.round(solarData.revenue.today / 1000).toLocaleString('ru-RU')} ming so'm` : undefined,
+          },
+          {
+            icon: <CalendarOutlined />,
+            label: 'Shu oy',
+            value: fmt(solarData.totalEnergyMonth / 1000, 2),
+            unit: 'MWh',
+            color: '#10B981',
+          },
+          {
+            icon: <ClusterOutlined />,
+            label: 'Jami ishlab chiqarilgan',
+            value: fmt(solarData.totalEnergyLifetime / 1000, 1),
+            unit: 'MWh',
+            color: '#F59E0B',
+          },
+        ].map((tile) => (
+          <StatTile key={tile.label} {...tile} />
+        ))}
+      </div>
+
+      {/* Every plant, every vendor */}
+      <Panel
+        title="Stansiyalar"
+        icon={<AppstoreOutlined />}
+        bodyPadding={0}
+        extra={
+          <Input
+            allowClear
+            prefix={<SearchOutlined style={{ color: TEXT_MUTED }} />}
+            placeholder="Nomi yoki manzil"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ width: 240, maxWidth: '100%' }}
           />
-        )}
-
-        {/* Overall Statistics */}
-        <Card title={<Space><FireOutlined /> Overall System Statistics</Space>} bordered={false}>
-          <Row gutter={[16, 16]}>
-            <Col xs={24} sm={12} lg={6}>
-              <Card hoverable style={{ borderLeft: '4px solid #52c41a', height: '100%' }}>
-                <Statistic
-                  title="Total Energy Today"
-                  value={solarData.totalEnergyToday.toFixed(2)}
-                  suffix="kWh"
-                  valueStyle={{ color: '#52c41a', fontSize: '28px', fontWeight: 600 }}
-                  prefix={<ThunderboltOutlined />}
-                />
-                <Divider style={{ margin: '12px 0' }} />
-                <Text type="secondary" style={{ fontSize: '12px' }}>
-                  Across {solarData.totalStations} plants (the FSolar lab bench is not counted)
-                </Text>
-              </Card>
-            </Col>
-
-            <Col xs={24} sm={12} lg={6}>
-              <Card hoverable style={{ borderLeft: '4px solid #1890ff', height: '100%' }}>
-                <Statistic
-                  title="Current Power Output"
-                  value={solarData.totalCurrentPower.toFixed(2)}
-                  suffix="kW"
-                  valueStyle={{ color: '#1890ff', fontSize: '28px', fontWeight: 600 }}
-                  prefix={<RiseOutlined />}
-                />
-                <Divider style={{ margin: '12px 0' }} />
-                <Text type="secondary" style={{ fontSize: '12px' }}>
-                  Real-time generation capacity
-                </Text>
-              </Card>
-            </Col>
-
-            <Col xs={24} sm={12} lg={6}>
-              <Card hoverable style={{ borderLeft: '4px solid #fa8c16', height: '100%' }}>
-                <Statistic
-                  title="Total Lifetime Energy"
-                  value={(solarData.totalEnergyLifetime / 1000).toFixed(2)}
-                  suffix="MWh"
-                  valueStyle={{ color: '#fa8c16', fontSize: '28px', fontWeight: 600 }}
-                  prefix={<DatabaseOutlined />}
-                />
-                <Divider style={{ margin: '12px 0' }} />
-                <Text type="secondary" style={{ fontSize: '12px' }}>
-                  Cumulative generation
-                </Text>
-              </Card>
-            </Col>
-
-            <Col xs={24} sm={12} lg={6}>
-              <Card hoverable style={{ borderLeft: '4px solid #f5222d', height: '100%' }}>
-                <Statistic
-                  title="Active Alarms"
-                  value={solarData.totalActiveAlarms}
-                  valueStyle={{ color: solarData.totalActiveAlarms > 0 ? '#f5222d' : '#52c41a', fontSize: '28px', fontWeight: 600 }}
-                  prefix={solarData.totalActiveAlarms > 0 ? <WarningOutlined /> : <CheckCircleOutlined />}
-                />
-                <Divider style={{ margin: '12px 0' }} />
-                <Text type="secondary" style={{ fontSize: '12px' }}>
-                  {solarData.totalActiveAlarms === 0 ? 'All systems nominal' : 'Requires attention'}
-                </Text>
-              </Card>
-            </Col>
-          </Row>
-        </Card>
-
-        <RevenueCard revenue={solarData.revenue} compact={false} />
-
-        <ForecastCard />
-
-        {/* Provider Comparison Cards */}
-        <Row gutter={[16, 16]}>
-          {solarData.providers.map((provider: UnifiedSolarData) => (
-            <Col xs={24} md={12} xl={6} key={provider.provider}>
-              <Card
-                title={
-                  <Space>
-                    {getProviderIcon(provider.provider)}
-                    <span style={{ color: getProviderColor(provider.provider) }}>
-                      {provider.provider}
+        }
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+            padding: '12px 20px',
+          }}
+        >
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {statusChips.map((chip) => {
+              const active = statusFilter === chip.key;
+              return (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => setStatusFilter(chip.key)}
+                  style={{
+                    cursor: 'pointer',
+                    border: `1px solid ${active ? chip.color : '#E5E7EB'}`,
+                    background: active ? '#F9FAFB' : '#fff',
+                    borderRadius: 999,
+                    padding: '3px 12px',
+                    fontSize: 13,
+                    color: '#374151',
+                    display: 'inline-flex',
+                    gap: 6,
+                    alignItems: 'center',
+                  }}
+                >
+                  {chip.key !== 'all' && (
+                    <span style={{ width: 7, height: 7, borderRadius: '50%', background: chip.color }} />
+                  )}
+                  {chip.label}
+                  <strong style={{ color: chip.color }}>{chip.count}</strong>
+                </button>
+              );
+            })}
+          </div>
+          {vendorsPresent.length > 1 && (
+            <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+            <Segmented
+              value={vendorFilter}
+              onChange={(v) => setVendorFilter(v as FleetVendor | 'all')}
+              options={[
+                { label: 'Barcha vendorlar', value: 'all' },
+                ...vendorsPresent.map((v) => ({
+                  value: v,
+                  label: (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: VENDOR_COLOR[v] }} />
+                      {v} {stations.filter((s) => s.vendor === v).length}
                     </span>
-                  </Space>
-                }
-                bordered={false}
-                style={{ height: '100%' }}
-                extra={
-                  <Space size="small">
-                    {provider.lastUpdate && <DataAsOf compact timestamp={provider.lastUpdate} />}
-                    <Badge
-                      status={provider.alarms.active > 0 ? 'error' : 'success'}
-                      text={provider.alarms.active > 0 ? `${provider.alarms.active} Alarms` : 'Healthy'}
-                    />
-                  </Space>
-                }
-              >
-                <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                  {/* Energy Statistics */}
-                  <div>
-                    <Text strong style={{ color: getProviderColor(provider.provider) }}>
-                      Energy Production
-                    </Text>
-                    <Row gutter={[8, 8]} style={{ marginTop: '8px' }}>
-                      <Col span={12}>
-                        <Card size="small">
-                          <Statistic
-                            title="Today"
-                            value={provider.energy.today.toFixed(1)}
-                            suffix="kWh"
-                            valueStyle={{ fontSize: '16px' }}
-                          />
-                        </Card>
-                      </Col>
-                      <Col span={12}>
-                        <Card size="small">
-                          <Statistic
-                            title="Lifetime"
-                            value={(provider.energy.total / 1000).toFixed(1)}
-                            suffix="MWh"
-                            valueStyle={{ fontSize: '16px' }}
-                          />
-                        </Card>
-                      </Col>
-                    </Row>
-                  </div>
+                  ),
+                })),
+              ]}
+            />
+            </div>
+          )}
+        </div>
+        <Table<FleetStation>
+          rowKey="key"
+          size="middle"
+          columns={columns}
+          dataSource={visible}
+          pagination={visible.length > 25 ? { pageSize: 25, showSizeChanger: false } : false}
+          scroll={{ x: 'max-content' }}
+          onRow={(s) => ({ onClick: () => navigate(stationPath(s)), style: { cursor: 'pointer' } })}
+          locale={{ emptyText: 'Bu filtrga mos stansiya yo\u2018q' }}
+        />
+      </Panel>
 
-                  {/* Power & Devices */}
+      <Row gutter={[16, 16]}>
+        {/* Each platform's own health */}
+        <Col xs={24} xl={14}>
+          <Panel title="Vendor platformalar" icon={<ApiOutlined />} bodyPadding={0} style={{ height: '100%' }}>
+            {solarData.providers.map((p, i) => {
+              const vendor = p.provider as VendorName;
+              const isBench = vendor === 'FSolar';
+              return (
+                <div
+                  key={vendor}
+                  onClick={() => navigate(VENDOR_HOME[vendor])}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(120px, 1.2fr) 1fr 1fr 1fr',
+                    alignItems: 'center',
+                    gap: 12,
+                    padding: '12px 20px',
+                    borderTop: i ? '1px solid #F1F3F5' : undefined,
+                    cursor: 'pointer',
+                  }}
+                >
                   <div>
-                    <Row gutter={[8, 8]}>
-                      <Col span={12}>
-                        <div style={{ background: '#f5f5f5', padding: '8px', borderRadius: '4px' }}>
-                          <Text type="secondary" style={{ fontSize: '12px' }}>Current Power</Text>
-                          <div style={{ fontSize: '18px', fontWeight: 600, color: getProviderColor(provider.provider) }}>
-                            {provider.power.current.toFixed(2)} kW
-                          </div>
-                        </div>
-                      </Col>
-                      <Col span={12}>
-                        <div style={{ background: '#f5f5f5', padding: '8px', borderRadius: '4px' }}>
-                          <Text type="secondary" style={{ fontSize: '12px' }}>Devices</Text>
-                          <div style={{ fontSize: '18px', fontWeight: 600 }}>
-                            {provider.devices.online}/{provider.devices.total}
-                            {provider.stations.total > 0 && (
-                              <Text type="secondary" style={{ fontSize: '12px', marginLeft: '4px' }}>
-                                ({provider.stations.online}/{provider.stations.total} stations)
-                              </Text>
-                            )}
-                          </div>
-                        </div>
-                      </Col>
-                    </Row>
-                  </div>
-
-                  {/* Device Status */}
-                  {provider.devices.total > 0 && (
-                    <div>
-                      <Text type="secondary" style={{ fontSize: '12px' }}>Device Health</Text>
-                      <Progress
-                        percent={Math.round((provider.devices.online / provider.devices.total) * 100)}
-                        strokeColor={getProviderColor(provider.provider)}
-                        status={provider.devices.online === provider.devices.total ? 'success' : 'active'}
-                      />
-                      <Space size="small" style={{ marginTop: '4px' }}>
-                        <Tag color="success" style={{ fontSize: '11px' }}>
-                          {provider.devices.online} Online
-                        </Tag>
-                        {provider.devices.offline > 0 && (
-                          <Tag color="default" style={{ fontSize: '11px' }}>
-                            {provider.devices.offline} Offline
-                          </Tag>
-                        )}
-                        {provider.devices.warning > 0 && (
-                          <Tag color="warning" style={{ fontSize: '11px' }}>
-                            {provider.devices.warning} Warning
-                          </Tag>
-                        )}
-                      </Space>
+                    <VendorBadge vendor={vendor} />
+                    <div style={{ fontSize: 11, color: TEXT_MUTED, marginTop: 4 }}>
+                      {isBench ? 'Ofis stendi, jamiga kirmaydi' : agoUz(p.lastUpdate)}
                     </div>
-                  )}
-
-                  {/* Alarms */}
-                  {provider.alarms.active > 0 && (
-                    <Alert
-                      message={`${provider.alarms.active} Active Alarms`}
-                      description={
-                        <Space size="small">
-                          {provider.alarms.critical > 0 && (
-                            <Tag color="error">
-                              {provider.alarms.critical} Critical
-                            </Tag>
-                          )}
-                          {provider.alarms.warning > 0 && (
-                            <Tag color="warning">
-                              {provider.alarms.warning} Warning
-                            </Tag>
-                          )}
-                        </Space>
-                      }
-                      type="warning"
-                      showIcon
-                      icon={<AlertOutlined />}
-                      style={{ padding: '8px 12px' }}
-                    />
-                  )}
-                </Space>
-              </Card>
-            </Col>
-          ))}
-        </Row>
-
-        {/* Device Status Table */}
-        <Card title={<Space><DatabaseOutlined /> Device Status Overview</Space>} bordered={false}>
-          <Table
-            dataSource={solarData.providers.map((p, index) => ({
-              key: index,
-              provider: p.provider,
-              stations: p.stations.total,
-              stationsOnline: p.stations.online,
-              devices: p.devices.total,
-              devicesOnline: p.devices.online,
-              devicesOffline: p.devices.offline,
-              devicesWarning: p.devices.warning,
-              currentPower: p.power.current,
-              energyToday: p.energy.today,
-              alarms: p.alarms.active,
-            }))}
-            pagination={false}
-            scroll={{ x: 'max-content' }}
-            columns={[
-              {
-                title: 'Provider',
-                dataIndex: 'provider',
-                key: 'provider',
-                render: (text: string) => (
-                  <Space>
-                    {getProviderIcon(text)}
-                    <Text strong style={{ color: getProviderColor(text) }}>{text}</Text>
-                  </Space>
-                ),
-                fixed: 'left',
-              },
-              {
-                title: 'Stations',
-                children: [
-                  {
-                    title: 'Total',
-                    dataIndex: 'stations',
-                    key: 'stations',
-                    align: 'center' as const,
-                  },
-                  {
-                    title: 'Online',
-                    dataIndex: 'stationsOnline',
-                    key: 'stationsOnline',
-                    align: 'center' as const,
-                    render: (val: number, record: any) => (
-                      <Tag color={val === record.stations ? 'success' : 'default'}>{val}</Tag>
-                    ),
-                  },
-                ],
-              },
-              {
-                title: 'Devices',
-                children: [
-                  {
-                    title: 'Total',
-                    dataIndex: 'devices',
-                    key: 'devices',
-                    align: 'center' as const,
-                  },
-                  {
-                    title: 'Online',
-                    dataIndex: 'devicesOnline',
-                    key: 'devicesOnline',
-                    align: 'center' as const,
-                    render: (val: number) => <Tag color="success">{val}</Tag>,
-                  },
-                  {
-                    title: 'Offline',
-                    dataIndex: 'devicesOffline',
-                    key: 'devicesOffline',
-                    align: 'center' as const,
-                    render: (val: number) => val > 0 ? <Tag color="default">{val}</Tag> : <Text type="secondary">0</Text>,
-                  },
-                  {
-                    title: 'Warning',
-                    dataIndex: 'devicesWarning',
-                    key: 'devicesWarning',
-                    align: 'center' as const,
-                    render: (val: number) => val > 0 ? <Tag color="warning">{val}</Tag> : <Text type="secondary">0</Text>,
-                  },
-                ],
-              },
-              {
-                title: 'Power (kW)',
-                dataIndex: 'currentPower',
-                key: 'currentPower',
-                align: 'right' as const,
-                render: (val: number) => <Text strong>{val.toFixed(2)}</Text>,
-              },
-              {
-                title: 'Energy Today (kWh)',
-                dataIndex: 'energyToday',
-                key: 'energyToday',
-                align: 'right' as const,
-                render: (val: number) => <Text strong style={{ color: '#52c41a' }}>{val.toFixed(2)}</Text>,
-              },
-              {
-                title: 'Alarms',
-                dataIndex: 'alarms',
-                key: 'alarms',
-                align: 'center' as const,
-                render: (val: number) => (
-                  val > 0 ? (
-                    <Badge count={val} style={{ backgroundColor: '#f5222d' }} />
-                  ) : (
-                    <CheckCircleOutlined style={{ color: '#52c41a', fontSize: '18px' }} />
-                  )
-                ),
-              },
-            ]}
-          />
-        </Card>
-
-        {/* System Information */}
-        <Card title={<Space><SafetyOutlined /> System Summary</Space>} bordered={false}>
-          <Row gutter={[16, 16]}>
-            <Col xs={24} md={8}>
-              <div style={{ background: '#f5f5f5', padding: '16px', borderRadius: '8px' }}>
-                <Text strong>Total Sites/Stations</Text>
-                <div style={{ fontSize: '24px', fontWeight: 600, color: '#1890ff', marginTop: '8px' }}>
-                  {solarData.totalStations}
+                  </div>
+                  <div style={{ fontSize: 12, color: TEXT_MUTED }}>
+                    {isBench ? 'Qurilma' : 'Stansiya'}
+                    <div style={{ fontSize: 15, color: '#111827', fontWeight: 600 }}>
+                      {p.stations.online}/{p.stations.total}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: 12, color: TEXT_MUTED }}>
+                    Bugun
+                    <div style={{ fontSize: 15, color: '#111827', fontWeight: 600 }}>{fmt(p.energy.today)} kWh</div>
+                  </div>
+                  <div>
+                    {p.stale ? (
+                      <StatusPill tone="warn">Orqada</StatusPill>
+                    ) : p.alarms.active > 0 ? (
+                      <StatusPill tone="bad">
+                        <AlertOutlined /> {p.alarms.active} alarm
+                      </StatusPill>
+                    ) : (
+                      <StatusPill tone="ok">Joyida</StatusPill>
+                    )}
+                  </div>
                 </div>
-                <Text type="secondary" style={{ fontSize: '12px' }}>
-                  Across all providers
-                </Text>
-              </div>
-            </Col>
-            <Col xs={24} md={8}>
-              <div style={{ background: '#f5f5f5', padding: '16px', borderRadius: '8px' }}>
-                <Text strong>Total Devices</Text>
-                <div style={{ fontSize: '24px', fontWeight: 600, color: '#52c41a', marginTop: '8px' }}>
-                  {solarData.totalDevices}
-                </div>
-                <Text type="secondary" style={{ fontSize: '12px' }}>
-                  Inverters, collectors, and equipment
-                </Text>
-              </div>
-            </Col>
-            <Col xs={24} md={8}>
-              <div style={{ background: '#f5f5f5', padding: '16px', borderRadius: '8px' }}>
-                <Text strong>Connected Providers</Text>
-                <div style={{ fontSize: '24px', fontWeight: 600, color: '#fa8c16', marginTop: '8px' }}>
-                  {solarData.providers.length}
-                </div>
-                <Space size="small" style={{ marginTop: '8px' }}>
-                  {solarData.providers.map(p => (
-                    <Tag key={p.provider} color={getProviderColor(p.provider)} style={{ margin: 0 }}>
-                      {p.provider}
-                    </Tag>
-                  ))}
-                </Space>
-              </div>
-            </Col>
-          </Row>
-        </Card>
-      </Space>
+              );
+            })}
+          </Panel>
+        </Col>
+        <Col xs={24} xl={10}>
+          <RevenueCard revenue={solarData.revenue} grid2x2 />
+        </Col>
+      </Row>
+
+      <ForecastCard />
     </div>
   );
 };
