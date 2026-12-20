@@ -96,14 +96,19 @@ const Dashboard: React.FC = () => {
 
   const stations = useMemo(() => solarData?.stations ?? [], [solarData]);
 
+  // The status chips count the vendor that is picked, so "Onlayn 15" always matches the rows.
+  const ofVendor = useMemo(
+    () => stations.filter((s) => vendorFilter === 'all' || s.vendor === vendorFilter),
+    [stations, vendorFilter],
+  );
   const counts = useMemo(
     () => ({
-      all: stations.length,
-      online: stations.filter((s) => s.online).length,
-      offline: stations.filter((s) => !s.online).length,
-      alarms: stations.filter((s) => (s.openAlarms ?? 0) > 0).length,
+      all: ofVendor.length,
+      online: ofVendor.filter((s) => s.online).length,
+      offline: ofVendor.filter((s) => !s.online).length,
+      alarms: ofVendor.filter((s) => (s.openAlarms ?? 0) > 0).length,
     }),
-    [stations],
+    [ofVendor],
   );
   const hasAlarmCounts = stations.some((s) => s.openAlarms !== null);
 
@@ -125,8 +130,7 @@ const Dashboard: React.FC = () => {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return stations
-      .filter((s) => vendorFilter === 'all' || s.vendor === vendorFilter)
+    return ofVendor
       .filter((s) =>
         statusFilter === 'all'
           ? true
@@ -138,7 +142,7 @@ const Dashboard: React.FC = () => {
       )
       .filter((s) => !q || s.name.toLowerCase().includes(q) || (s.address ?? '').toLowerCase().includes(q))
       .sort((a, b) => Number(a.online) - Number(b.online) || (b.openAlarms ?? 0) - (a.openAlarms ?? 0) || a.name.localeCompare(b.name));
-  }, [stations, vendorFilter, statusFilter, query]);
+  }, [ofVendor, statusFilter, query]);
 
   if (loading && !solarData) {
     return (
@@ -299,7 +303,7 @@ const Dashboard: React.FC = () => {
             value: fmt(installedKwp, 0),
             unit: 'kWp',
             color: '#8B5CF6',
-            hint: `${counts.all} ta stansiya`,
+            hint: `${stations.length} ta stansiya`,
           },
           {
             icon: <FieldTimeOutlined />,
