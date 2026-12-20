@@ -7,13 +7,15 @@ import type { UnifiedSolarRevenue } from '../service/unified-solar.service';
 interface RevenueCardProps {
   revenue?: UnifiedSolarRevenue;
   compact?: boolean;
+  /** Two figures per row, for a half-width column. */
+  grid2x2?: boolean;
 }
 
 /**
  * Revenue in so'm for the plants the viewer can see: produced kWh times the flat tariff the
  * backend applies (1 000 so'm per kWh). Renders nothing for an older backend that sends none.
  */
-const RevenueCard: React.FC<RevenueCardProps> = ({ revenue, compact = false }) => {
+const RevenueCard: React.FC<RevenueCardProps> = ({ revenue, compact = false, grid2x2 = false }) => {
   if (!revenue) return null;
   const items = [
     { title: 'Bugun', value: revenue.today, short: false },
@@ -30,6 +32,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ revenue, compact = false }) =
   ];
   return (
     <Card
+      style={grid2x2 ? { height: '100%' } : undefined}
       size={compact ? 'small' : 'default'}
       title={<Space><DollarOutlined /> <span>Daromad</span></Space>}
       extra={
@@ -40,7 +43,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ revenue, compact = false }) =
     >
       <Row gutter={compact ? [12, 12] : [16, 16]}>
         {items.map((item) => (
-          <Col xs={12} md={6} key={item.title}>
+          <Col xs={12} md={grid2x2 ? 12 : 6} key={item.title}>
             <Statistic
               title={
                 'hint' in item ? (
