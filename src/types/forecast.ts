@@ -88,6 +88,12 @@ export interface StationPlanReport {
   yieldKwhPerKwp: number;
   yieldIsDefault: boolean;
   yearlyPromiseKwh: number;
+  /** Where the plan comes from, e.g. "PVsyst (692 kWp)". */
+  planSource?: string | null;
+  /** True when the plan is the plant's own month-by-month kWh (PVsyst) rather than kWp x yield. */
+  ownMonthly?: boolean;
+  /** The day the station started ("YYYY-MM-DD"); nothing is planned before it. */
+  startDate?: string | null;
   days: number;
   promisedKwh: number;
   actualKwh: number;
