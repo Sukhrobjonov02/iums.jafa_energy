@@ -66,10 +66,20 @@ const PlanPage: React.FC = () => {
       dataIndex: 'yieldKwhPerKwp',
       align: 'right',
       render: (v: number, r) => (
-        <Tooltip title={`Yiliga ${kwh(r.yearlyPromiseKwh)}${r.yieldIsDefault ? ". Jadvalda ko'rsatilmagan, odatiy 1400 olindi" : ''}`}>
-          <span>
-            {v} kWh/kWp{r.yieldIsDefault ? '*' : ''}
-          </span>
+        <Tooltip
+          title={
+            `Yiliga ${kwh(r.yearlyPromiseKwh)}` +
+            (r.yieldIsDefault ? ". Jadvalda ko'rsatilmagan, odatiy 1400 olindi" : '') +
+            (r.ownMonthly ? `. Oylar bo'yicha reja: ${r.planSource ?? 'PVsyst'}` : '') +
+            (r.startDate ? `. ${r.startDate} dan ishga tushgan, undan oldin reja yo'q` : '')
+          }
+        >
+          <Space direction="vertical" size={0}>
+            <span>
+              {v} kWh/kWp{r.yieldIsDefault ? '*' : ''}
+            </span>
+            {r.ownMonthly && <Text type="secondary" style={{ fontSize: 12 }}>PVsyst</Text>}
+          </Space>
         </Tooltip>
       ),
     },
@@ -221,6 +231,8 @@ const PlanPage: React.FC = () => {
       <Paragraph type="secondary" style={{ fontSize: 13, margin: 0 }}>
         Reja: panel quvvati (kWp) × o'rnatishda va'da qilingan yillik ishlab chiqarish (kWh/kWp), oylarga JAFA'ning
         hisob jadvalidagi ulush bo'yicha taqsimlangan (iyulda eng ko'p, dekabrda eng kam). Ma'lumot: Status_V 2.0.xlsx.
+        "PVsyst" belgili stansiyada reja o'zining PVsyst hisobidagi oyma-oy kWh; ishga tushgan oyi ishlagan kunlariga
+        qarab bo'linadi (masalan, Sho'rchi Don 15-noyabrdan: noyabr rejasi 30 kundan 16 kuni).
         Kunlar vendorning o'z kunlik hisobotidan olinadi va har kuni qayta yuklanadi, shuning uchun bizning tizimimiz
         ishlamagan kunlar (masalan, 16–18 oktabr) ham to'ldiriladi. SolisCloud'da davrning ishlab chiqarishi invertor
         hisoblagichidan olinadi: vendor kunlik hisoboti datalogger aloqasi uzilgan kunlarni 0 ko'rsatadi, hisoblagich esa
