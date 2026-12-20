@@ -1,73 +1,83 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Avatar,
-  Button,
-  Drawer,
-  Dropdown,
-  Layout,
-  Menu,
-  Space,
-  Typography,
-} from "antd";
+import { Avatar, Button, Drawer, Dropdown, Layout, Menu, Typography } from "antd";
 import type { MenuProps } from "antd";
 import {
   CloseOutlined,
+  DownOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  MenuOutlined,
   SettingOutlined,
-  UserOutlined,
 } from "@ant-design/icons";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../helpers/hooks/useAuth";
 import { MAINTAINER_USER_ID, withPageStatus } from "./page-status";
+import { findMenuMatch } from "./menu-tree";
+import { BRAND_GREEN, HAIRLINE, TEXT_MUTED } from "../../theme/tokens";
 
 const { Header, Sider, Content } = Layout;
 const { Text } = Typography;
 
 const MOBILE_BREAKPOINT = 768;
+const SIDER_WIDTH = 236;
+const COLLAPSED_WIDTH = 72;
 
 interface AppShellProps {
-  /** Sidebar menu. Child keys are route paths; the shell opens whichever group matches. */
+  /** Sidebar menu. Leaf keys are route paths; groups are headings, submenus open and close. */
   items: MenuProps["items"];
-  /** Where "Profile Settings" goes, which differs per role. */
+  /** Where "Profil sozlamalari" goes, which differs per role. */
   profilePath: string;
-  /** Shown in the header when the account has no first name yet. */
+  /** Shown when the account has no first name yet. */
   fallbackName: string;
 }
 
-/** Top-level keys of the group whose child best matches the current path. */
-function openKeysFor(items: MenuProps["items"], pathname: string): string[] {
-  let bestKey: string | null = null;
-  let bestLength = -1;
-
-  for (const item of items ?? []) {
-    const group = item as { key?: string; children?: { key?: string }[] };
-    if (!group?.key || !group.children) continue;
-    for (const child of group.children) {
-      const key = child?.key;
-      if (typeof key !== "string") continue;
-      // Exact match wins; otherwise the longest prefix, so /soliscloud/stations/7
-      // still opens the SolisCloud group.
-      const matches = pathname === key || pathname.startsWith(key + "/");
-      if (matches && key.length > bestLength) {
-        bestLength = key.length;
-        bestKey = group.key;
-      }
-    }
-  }
-  const first = (items?.[0] as { key?: string })?.key;
-  return bestKey ? [bestKey] : typeof first === "string" ? [first] : [];
-}
+/** The mark: a green tile with the initial, and the product name beside it unless collapsed. */
+const Brand: React.FC<{ compact: boolean }> = ({ compact }) => (
+  <div
+    style={{
+      height: 60,
+      display: "flex",
+      alignItems: "center",
+      gap: 10,
+      padding: compact ? "0" : "0 20px",
+      justifyContent: compact ? "center" : "flex-start",
+      borderBottom: `1px solid ${HAIRLINE}`,
+    }}
+  >
+    <div
+      style={{
+        width: 32,
+        height: 32,
+        borderRadius: 9,
+        background: `linear-gradient(135deg, #10B981 0%, ${BRAND_GREEN} 100%)`,
+        color: "#fff",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontWeight: 800,
+        fontSize: 16,
+        flexShrink: 0,
+      }}
+    >
+      J
+    </div>
+    {!compact && (
+      <div style={{ lineHeight: 1.15 }}>
+        <div style={{ fontWeight: 700, fontSize: 15, color: "#111827", letterSpacing: 0.2 }}>
+          JAFA Energy
+        </div>
+        <div style={{ fontSize: 11, color: TEXT_MUTED, letterSpacing: 0.6 }}>IUMS monitoring</div>
+      </div>
+    )}
+  </div>
+);
 
 /**
- * The frame every signed-in page sits in: sidebar, header, content.
+ * The frame every signed-in page sits in: a light sidebar, a slim header that names the page,
+ * and the page itself straight on the grey ground (its cards carry their own white surface).
  *
- * There used to be three of these — one per role — at about 1000 lines between them, the same
- * markup copied with a different menu pasted in. They had already drifted: only the customer's
- * had the mobile drawer, so an admin on a phone got a sidebar that could not be opened. Each
- * also carried its own hand-written rule for which submenu to expand. The roles differ in their
- * menu and nothing else, so that is all they pass in now.
+ * All three roles share it and differ only in their menu.
  */
 const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName }) => {
   const [collapsed, setCollapsed] = useState(false);
@@ -100,15 +110,13 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName })
     [items, user?.id],
   );
 
-  const derivedOpenKeys = useMemo(
-    () => openKeysFor(items, location.pathname),
-    [items, location.pathname],
-  );
+  const match = useMemo(() => findMenuMatch(items, location.pathname), [items, location.pathname]);
+  const derivedOpenKeys = useMemo(() => match?.openKeys ?? [], [match]);
   const [openKeys, setOpenKeys] = useState<string[]>(derivedOpenKeys);
   useEffect(() => setOpenKeys(derivedOpenKeys), [derivedOpenKeys]);
 
-  // The drawer mounts its menu only when it opens, so the group for the current page has to be
-  // expanded again at that moment; otherwise it appears with everything collapsed.
+  // The drawer mounts its menu only when it opens, so the submenu for the current page has to
+  // be expanded again at that moment; otherwise it appears with everything collapsed.
   useEffect(() => {
     if (mobileMenuOpen) setOpenKeys(derivedOpenKeys);
   }, [mobileMenuOpen, derivedOpenKeys]);
@@ -118,60 +126,76 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName })
     navigate("/");
   };
 
+  const displayName =
+    [user?.firstName || fallbackName, user?.lastName].filter(Boolean).join(" ").trim();
+  const initials = (user?.firstName?.[0] ?? fallbackName[0] ?? "?").toUpperCase() +
+    (user?.lastName?.[0] ?? "").toUpperCase();
+
   const userMenuItems: MenuProps["items"] = [
     {
-      key: "profile",
-      icon: <SettingOutlined />,
-      label: "Profile Settings",
-      onClick: () => navigate(profilePath),
+      key: "who",
+      disabled: true,
+      label: (
+        <div style={{ lineHeight: 1.3, padding: "2px 0" }}>
+          <div style={{ fontWeight: 600, color: "#111827" }}>{displayName}</div>
+          {user?.email && <div style={{ fontSize: 12, color: TEXT_MUTED }}>{user.email}</div>}
+        </div>
+      ),
     },
     { type: "divider" },
     {
+      key: "profile",
+      icon: <SettingOutlined />,
+      label: "Profil sozlamalari",
+      onClick: () => navigate(profilePath),
+    },
+    {
       key: "logout",
       icon: <LogoutOutlined />,
-      label: "Logout",
+      label: "Chiqish",
+      danger: true,
       onClick: handleLogout,
     },
   ];
 
-  const brandCollapsed = collapsed && !isMobile;
+  const siderCollapsed = collapsed && !isMobile;
 
-  const sidebar = (
-    <>
-      <div
-        style={{
-          height: 64,
-          margin: "20px 16px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "#fff",
-          fontWeight: 700,
-          fontSize: brandCollapsed ? "24px" : "22px",
-          letterSpacing: "1.5px",
-          fontFamily:
-            "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-          textShadow: "0 2px 8px rgba(0, 0, 0, 0.3)",
-        }}
-      >
-        {brandCollapsed ? "JE" : "JAFA ENERGY"}
-      </div>
-      <Menu
-        theme="dark"
-        mode="inline"
-        selectedKeys={[location.pathname]}
-        openKeys={openKeys}
-        onOpenChange={setOpenKeys}
-        // Closing on navigation alone is not enough: tapping the page you are already on
-        // leaves the path unchanged, and the drawer would stay over the content.
-        onClick={() => setMobileMenuOpen(false)}
-        items={menuItems}
-      />
-    </>
+  // A collapsed sider is only icons wide, so a group heading there would be cut to "O&M sh...".
+  // Its place is kept by a short rule instead.
+  const shownItems = useMemo(
+    () =>
+      siderCollapsed
+        ? (menuItems ?? []).map((item) =>
+            item && "type" in item && item.type === "group"
+              ? { ...item, label: <div className="iums-menu-rule" /> }
+              : item,
+          )
+        : menuItems,
+    [menuItems, siderCollapsed],
   );
 
+  const menu = (
+    <Menu
+      mode="inline"
+      inlineCollapsed={siderCollapsed}
+      selectedKeys={match ? [match.key] : []}
+      openKeys={siderCollapsed ? undefined : openKeys}
+      onOpenChange={setOpenKeys}
+      // Closing on navigation alone is not enough: tapping the page you are already on
+      // leaves the path unchanged, and the drawer would stay over the content.
+      onClick={() => setMobileMenuOpen(false)}
+      items={shownItems}
+      className="iums-menu"
+      style={{ borderInlineEnd: "none", padding: "8px 0 24px" }}
+    />
+  );
+
+  // Header title: the page's menu label, with the heading it sits under as a small eyebrow.
+  const section = match?.trail[0];
+  const title = match?.label;
+
   return (
-    <Layout style={{ minHeight: "100vh", position: "relative" }}>
+    <Layout style={{ minHeight: "100vh" }}>
       {isMobile ? (
         <Drawer
           placement="left"
@@ -179,23 +203,17 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName })
           open={mobileMenuOpen}
           width={280}
           closable={false}
-          styles={{
-            body: {
-              padding: 0,
-              background:
-                "linear-gradient(180deg, rgba(6, 78, 59, 0.98) 0%, rgba(4, 47, 46, 0.98) 100%)",
-            },
-            header: { display: "none" },
-          }}
+          styles={{ body: { padding: 0 }, header: { display: "none" } }}
         >
           <div style={{ position: "relative" }}>
             <Button
               type="text"
               icon={<CloseOutlined />}
               onClick={() => setMobileMenuOpen(false)}
-              style={{ position: "absolute", top: 16, right: 16, color: "#fff", zIndex: 10 }}
+              style={{ position: "absolute", top: 14, right: 10, zIndex: 10 }}
             />
-            {sidebar}
+            <Brand compact={false} />
+            {menu}
           </div>
         </Drawer>
       ) : (
@@ -203,107 +221,89 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName })
           trigger={null}
           collapsible
           collapsed={collapsed}
-          width={260}
+          width={SIDER_WIDTH}
+          collapsedWidth={COLLAPSED_WIDTH}
           style={{
-            position: "relative",
-            zIndex: 10,
-            background:
-              "linear-gradient(180deg, rgba(6, 78, 59, 0.95) 0%, rgba(4, 47, 46, 0.95) 100%)",
-            backdropFilter: "blur(10px)",
-            boxShadow: "2px 0 8px rgba(0, 0, 0, 0.1)",
+            borderRight: `1px solid ${HAIRLINE}`,
+            position: "sticky",
+            top: 0,
+            height: "100vh",
+            overflow: "auto",
           }}
         >
-          {sidebar}
+          <Brand compact={collapsed} />
+          {menu}
         </Sider>
       )}
 
-      <Layout style={{ position: "relative", zIndex: 1, background: "transparent" }}>
+      <Layout>
         <Header
           style={{
-            padding: isMobile ? "0 12px" : "0 16px",
-            background: "rgba(255, 255, 255, 0.8)",
-            backdropFilter: "blur(12px)",
+            position: "sticky",
+            top: 0,
+            zIndex: 20,
+            padding: isMobile ? "0 12px" : "0 24px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "space-between",
-            boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
-            borderBottom: "1px solid rgba(16, 185, 129, 0.1)",
-            height: isMobile ? 56 : 64,
+            gap: 12,
+            borderBottom: `1px solid ${HAIRLINE}`,
           }}
         >
           <Button
             type="text"
-            icon={
-              isMobile || collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />
-            }
-            onClick={() =>
-              isMobile ? setMobileMenuOpen(true) : setCollapsed(!collapsed)
-            }
-            style={{
-              fontSize: "16px",
-              width: isMobile ? 48 : 64,
-              height: isMobile ? 48 : 64,
-            }}
+            aria-label="Menyu"
+            icon={isMobile ? <MenuOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            onClick={() => (isMobile ? setMobileMenuOpen(true) : setCollapsed(!collapsed))}
           />
-          <Space size={isMobile ? "small" : "middle"}>
-            {!isMobile && (
-              <Text style={{ fontWeight: 500, color: "#047857" }}>
-                Welcome, {user?.firstName || fallbackName} {user?.lastName || ""}
-              </Text>
-            )}
-            <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={["click"]}>
-              <Avatar
-                size={isMobile ? "small" : "default"}
+          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+            {section && !isMobile && (
+              <div
                 style={{
-                  cursor: "pointer",
-                  backgroundColor: "#10b981",
-                  border: "2px solid rgba(16, 185, 129, 0.3)",
-                  boxShadow: "0 2px 8px rgba(16, 185, 129, 0.25)",
-                }}
-                icon={<UserOutlined />}
-              />
-            </Dropdown>
-            {!isMobile && (
-              <Button
-                onClick={handleLogout}
-                title="Logout"
-                style={{
-                  backgroundColor: "#10b981",
-                  borderColor: "#10b981",
-                  color: "#fff",
-                  borderRadius: "8px",
-                  fontWeight: 500,
-                  boxShadow: "0 2px 6px rgba(16, 185, 129, 0.3)",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = "#059669";
-                  e.currentTarget.style.borderColor = "#059669";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = "#10b981";
-                  e.currentTarget.style.borderColor = "#10b981";
+                  fontSize: 11,
+                  color: "#9CA3AF",
+                  textTransform: "uppercase",
+                  letterSpacing: 0.8,
                 }}
               >
-                Logout
-              </Button>
+                {section}
+              </div>
             )}
-          </Space>
-        </Header>
-        <Content
-          style={{
-            margin: isMobile ? "8px" : "16px",
-            padding: 0,
-            minHeight: 280,
-            background: "rgba(255, 255, 255, 0.6)",
-            backdropFilter: "blur(12px)",
-            borderRadius: isMobile ? 8 : 12,
-            overflow: "auto",
-            border: "1px solid rgba(16, 185, 129, 0.1)",
-          }}
-        >
-          <div style={{ padding: isMobile ? "12px" : "24px" }}>
-            <Outlet />
+            {title && (
+              <Text strong ellipsis style={{ fontSize: isMobile ? 15 : 16, display: "block" }}>
+                {title}
+              </Text>
+            )}
           </div>
+          <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={["click"]}>
+            <button
+              type="button"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                lineHeight: 1,
+                height: 38,
+                background: "transparent",
+                border: `1px solid ${HAIRLINE}`,
+                borderRadius: 999,
+                padding: isMobile ? 2 : "3px 12px 3px 3px",
+                cursor: "pointer",
+              }}
+            >
+              <Avatar size={30} style={{ background: BRAND_GREEN, fontSize: 13, fontWeight: 600 }}>
+                {initials}
+              </Avatar>
+              {!isMobile && (
+                <>
+                  <span style={{ fontSize: 13, fontWeight: 500, color: "#111827" }}>{displayName}</span>
+                  <DownOutlined style={{ fontSize: 10, color: TEXT_MUTED }} />
+                </>
+              )}
+            </button>
+          </Dropdown>
+        </Header>
+        <Content style={{ padding: isMobile ? 12 : 24, minHeight: 280 }}>
+          <Outlet />
         </Content>
       </Layout>
     </Layout>
