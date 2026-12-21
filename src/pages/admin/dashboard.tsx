@@ -32,9 +32,8 @@ const fmt = (n: number, digits = 1) =>
 
 type StatusFilter = 'all' | 'online' | 'offline' | 'alarms';
 
-/** Where a row of the station list opens: the vendor's own page for that plant. */
-const stationPath = (s: FleetStation) =>
-  s.vendor === 'SolisCloud' ? `/admin/soliscloud/stations/${s.id}` : VENDOR_HOME[s.vendor];
+/** Where a row of the station list opens: the plant's own page, the same for every vendor. */
+const stationPath = (s: FleetStation) => `/admin/stations/${s.vendor.toLowerCase()}/${encodeURIComponent(s.id)}`;
 
 /**
  * The fleet at a glance, after Deye Cloud's console: a strip of five figures, then every plant

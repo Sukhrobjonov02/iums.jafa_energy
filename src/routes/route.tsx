@@ -34,6 +34,7 @@ const PageLoader = () => (
 // Lazy load admin layout and pages
 const AdminLayout = lazy(() => import("../pages/admin/admin-layout"));
 const Dashboard = lazy(() => import("../pages/admin/dashboard"));
+const StationPage = lazy(() => import("../pages/admin/station/station-page"));
 const UserManagement = lazy(() => import("../pages/admin/users/user-management"));
 const UserStationsManagement = lazy(() => import("../pages/admin/user-stations/user-stations-management"));
 const HopeCloudManagement = lazy(() => import("../pages/admin/hopecloud/hopecloud-management"));
@@ -191,6 +192,7 @@ const router = createBrowserRouter(
         }
       >
         <Route index element={<Suspense fallback={<PageLoader />}><Dashboard /></Suspense>} />
+        <Route path="stations/:vendor/:id" element={<Suspense fallback={<PageLoader />}><StationPage /></Suspense>} />
         <Route path="sites" element={<Suspense fallback={<PageLoader />}><SitesManagement /></Suspense>} />
         <Route path="devices" element={<Suspense fallback={<PageLoader />}><DevicesManagement /></Suspense>} />
         <Route path="hopecloud" element={<Navigate to="/admin/hopecloud/real-time-data" replace />} />

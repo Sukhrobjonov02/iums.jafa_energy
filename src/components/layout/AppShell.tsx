@@ -30,6 +30,8 @@ interface AppShellProps {
   profilePath: string;
   /** Shown when the account has no first name yet. */
   fallbackName: string;
+  /** Header title for a page that has no menu item of its own (a station's page, say). */
+  titleFor?: (pathname: string) => { section?: string; title: string } | null;
 }
 
 /** The mark: a green tile with the initial, and the product name beside it unless collapsed. */
@@ -79,7 +81,7 @@ const Brand: React.FC<{ compact: boolean }> = ({ compact }) => (
  *
  * All three roles share it and differ only in their menu.
  */
-const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName }) => {
+const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName, titleFor }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.innerWidth < MOBILE_BREAKPOINT,
@@ -191,8 +193,9 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName })
   );
 
   // Header title: the page's menu label, with the heading it sits under as a small eyebrow.
-  const section = match?.trail[0];
-  const title = match?.label;
+  const custom = titleFor?.(location.pathname) ?? null;
+  const section = custom ? custom.section : match?.trail[0];
+  const title = custom ? custom.title : match?.label;
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
