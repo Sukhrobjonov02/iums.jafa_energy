@@ -140,8 +140,8 @@ const PlanMonthlyChart: React.FC = () => {
                   />
                   <Tooltip formatter={(v: any, n: any) => [v === null ? '—' : fmt(Number(v)), n]} />
                   <Legend />
-                  <Bar dataKey="plan" name="Reja" fill="#CBD5E1" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="actual" name="Haqiqiy" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="plan" name="Reja" fill="#D4D4D4" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="actual" name="Haqiqiy" fill="#171717" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

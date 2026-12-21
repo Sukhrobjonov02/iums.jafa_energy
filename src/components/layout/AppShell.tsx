@@ -1,9 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Avatar, Button, Drawer, Dropdown, Layout, Menu, Typography } from "antd";
+import { Avatar, Button, Drawer, Dropdown, Layout, Menu } from "antd";
 import type { MenuProps } from "antd";
 import {
   CloseOutlined,
-  DownOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
@@ -14,14 +13,13 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../helpers/hooks/useAuth";
 import { MAINTAINER_USER_ID, withPageStatus } from "./page-status";
 import { findMenuMatch } from "./menu-tree";
-import { BRAND_GREEN, HAIRLINE, TEXT_MUTED } from "../../theme/tokens";
+import { HAIRLINE, SUBTLE, TEXT, TEXT_MUTED } from "../../theme/tokens";
 
 const { Header, Sider, Content } = Layout;
-const { Text } = Typography;
 
 const MOBILE_BREAKPOINT = 768;
-const SIDER_WIDTH = 236;
-const COLLAPSED_WIDTH = 72;
+const SIDER_WIDTH = 224;
+const COLLAPSED_WIDTH = 64;
 
 interface AppShellProps {
   /** Sidebar menu. Leaf keys are route paths; groups are headings, submenus open and close. */
@@ -34,44 +32,21 @@ interface AppShellProps {
   titleFor?: (pathname: string) => { section?: string; title: string } | null;
 }
 
-/** The mark: a green tile with the initial, and the product name beside it unless collapsed. */
+/** The name, set in type. Collapsed, only its initial is left. */
 const Brand: React.FC<{ compact: boolean }> = ({ compact }) => (
   <div
     style={{
-      height: 60,
+      height: 56,
       display: "flex",
       alignItems: "center",
-      gap: 10,
-      padding: compact ? "0" : "0 20px",
+      padding: compact ? "0" : "0 24px",
       justifyContent: compact ? "center" : "flex-start",
-      borderBottom: `1px solid ${HAIRLINE}`,
+      fontWeight: 700,
+      fontSize: 16,
+      color: TEXT,
     }}
   >
-    <div
-      style={{
-        width: 32,
-        height: 32,
-        borderRadius: 9,
-        background: `linear-gradient(135deg, #10B981 0%, ${BRAND_GREEN} 100%)`,
-        color: "#fff",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontWeight: 800,
-        fontSize: 16,
-        flexShrink: 0,
-      }}
-    >
-      J
-    </div>
-    {!compact && (
-      <div style={{ lineHeight: 1.15 }}>
-        <div style={{ fontWeight: 700, fontSize: 15, color: "#111827", letterSpacing: 0.2 }}>
-          JAFA Energy
-        </div>
-        <div style={{ fontSize: 11, color: TEXT_MUTED, letterSpacing: 0.6 }}>IUMS monitoring</div>
-      </div>
-    )}
+    {compact ? "J" : "JAFA Energy"}
   </div>
 );
 
@@ -192,9 +167,8 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName, t
     />
   );
 
-  // Header title: the page's menu label, with the heading it sits under as a small eyebrow.
+  // Header title: the page's menu label, and nothing above it.
   const custom = titleFor?.(location.pathname) ?? null;
-  const section = custom ? custom.section : match?.trail[0];
   const title = custom ? custom.title : match?.label;
 
   return (
@@ -245,7 +219,7 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName, t
             position: "sticky",
             top: 0,
             zIndex: 20,
-            padding: isMobile ? "0 12px" : "0 24px",
+            padding: isMobile ? "0 12px" : "0 32px 0 20px",
             display: "flex",
             alignItems: "center",
             gap: 12,
@@ -258,54 +232,35 @@ const AppShell: React.FC<AppShellProps> = ({ items, profilePath, fallbackName, t
             icon={isMobile ? <MenuOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
             onClick={() => (isMobile ? setMobileMenuOpen(true) : setCollapsed(!collapsed))}
           />
-          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
-            {section && !isMobile && (
-              <div
-                style={{
-                  fontSize: 11,
-                  color: "#9CA3AF",
-                  textTransform: "uppercase",
-                  letterSpacing: 0.8,
-                }}
-              >
-                {section}
-              </div>
-            )}
-            {title && (
-              <Text strong ellipsis style={{ fontSize: isMobile ? 15 : 16, display: "block" }}>
-                {title}
-              </Text>
-            )}
-          </div>
+          <h1 style={{ flex: 1, minWidth: 0, margin: 0, fontSize: 16, fontWeight: 600, color: TEXT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {title}
+          </h1>
           <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={["click"]}>
             <button
               type="button"
+              aria-label={displayName}
               style={{
                 display: "flex",
                 alignItems: "center",
                 gap: 8,
-                lineHeight: 1,
-                height: 38,
+                height: 36,
                 background: "transparent",
-                border: `1px solid ${HAIRLINE}`,
-                borderRadius: 999,
-                padding: isMobile ? 2 : "3px 12px 3px 3px",
+                border: "none",
+                borderRadius: 6,
+                padding: "0 4px",
                 cursor: "pointer",
+                fontSize: 14,
+                color: TEXT,
               }}
             >
-              <Avatar size={30} style={{ background: BRAND_GREEN, fontSize: 13, fontWeight: 600 }}>
+              {!isMobile && <span>{displayName}</span>}
+              <Avatar size={28} style={{ background: SUBTLE, color: TEXT, fontSize: 12, fontWeight: 600 }}>
                 {initials}
               </Avatar>
-              {!isMobile && (
-                <>
-                  <span style={{ fontSize: 13, fontWeight: 500, color: "#111827" }}>{displayName}</span>
-                  <DownOutlined style={{ fontSize: 10, color: TEXT_MUTED }} />
-                </>
-              )}
             </button>
           </Dropdown>
         </Header>
-        <Content style={{ padding: isMobile ? 12 : 24, minHeight: 280 }}>
+        <Content style={{ padding: isMobile ? "16px 16px 48px" : "28px 32px 64px", minHeight: 280 }}>
           <Outlet />
         </Content>
       </Layout>

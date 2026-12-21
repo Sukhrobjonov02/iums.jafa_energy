@@ -1,98 +1,59 @@
 import React from 'react';
 import { Tooltip } from 'antd';
-import { HAIRLINE, TEXT_MUTED } from '../../theme/tokens';
+import { HAIRLINE, STATUS_ERROR, STATUS_SUCCESS, STATUS_WARNING, TEXT, TEXT_MUTED } from '../../theme/tokens';
 import { VENDOR_COLOR, type VendorName } from '../../theme/vendors';
 
 /**
- * Small building blocks of the 2026-12 redesign, shared by the pages that adopt it: a tinted
- * figure tile (Deye's top strip), a vendor badge, a status pill and a plain white panel.
+ * The few building blocks every page is made of. Minimalist on purpose: no boxes, fills,
+ * gradients or icon badges. A figure is a label over a number, a state is a dot and a word, a
+ * section is a heading over its content.
  */
 
-const hexToRgba = (hex: string, alpha: number) => {
-  const n = parseInt(hex.replace('#', ''), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-};
-
 interface StatTileProps {
-  icon: React.ReactNode;
   label: string;
   value: React.ReactNode;
   unit?: string;
-  /** Accent of the icon badge and the tile's faint wash. */
-  color: string;
   hint?: React.ReactNode;
+  /** Accepted from older callers and not drawn: figures carry no decoration. */
+  icon?: React.ReactNode;
+  color?: string;
 }
 
-/** A figure with its label and unit, on a white tile washed with its accent from the corner. */
-export const StatTile: React.FC<StatTileProps> = ({ icon, label, value, unit, color, hint }) => (
-  <div
-    style={{
-      background: `linear-gradient(135deg, ${hexToRgba(color, 0.09)} 0%, #fff 55%)`,
-      border: `1px solid ${hexToRgba(color, 0.22)}`,
-      borderRadius: 12,
-      padding: '14px 16px',
-      height: '100%',
-      minWidth: 0,
-    }}
-  >
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <span
-        style={{
-          width: 28,
-          height: 28,
-          borderRadius: 8,
-          background: color,
-          color: '#fff',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: 14,
-          flexShrink: 0,
-        }}
-      >
-        {icon}
+/** A figure: a quiet label, the number, its unit. */
+export const StatTile: React.FC<StatTileProps> = ({ label, value, unit, hint }) => (
+  <div style={{ minWidth: 0 }}>
+    <div style={{ fontSize: 13, color: TEXT_MUTED }}>{label}</div>
+    <div style={{ marginTop: 4, display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+      <span style={{ fontSize: 28, fontWeight: 600, color: TEXT, lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>
+        {value}
       </span>
-      <span style={{ fontSize: 13, color: '#374151', fontWeight: 500 }}>{label}</span>
+      {unit && <span style={{ fontSize: 14, color: TEXT_MUTED }}>{unit}</span>}
     </div>
-    <div style={{ marginTop: 10, display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-      <span style={{ fontSize: 26, fontWeight: 700, color: '#111827', lineHeight: 1.1 }}>{value}</span>
-      {unit && <span style={{ fontSize: 13, color: TEXT_MUTED }}>{unit}</span>}
-    </div>
-    {hint && <div style={{ marginTop: 6, fontSize: 12, color: TEXT_MUTED }}>{hint}</div>}
+    {hint && <div style={{ marginTop: 2, fontSize: 13, color: TEXT_MUTED }}>{hint}</div>}
   </div>
 );
 
-/** The vendor a station reports through, as a dot and its name. */
-export const VendorBadge: React.FC<{ vendor: VendorName; compact?: boolean }> = ({ vendor, compact }) => (
-  <span
-    style={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 6,
-      fontSize: 12,
-      fontWeight: 500,
-      color: VENDOR_COLOR[vendor],
-      background: hexToRgba(VENDOR_COLOR[vendor], 0.08),
-      border: `1px solid ${hexToRgba(VENDOR_COLOR[vendor], 0.2)}`,
-      borderRadius: 999,
-      padding: compact ? '0 8px' : '1px 10px',
-      whiteSpace: 'nowrap',
-    }}
-  >
-    <span style={{ width: 6, height: 6, borderRadius: '50%', background: VENDOR_COLOR[vendor] }} />
+const Dot: React.FC<{ color: string }> = ({ color }) => (
+  <span style={{ width: 7, height: 7, borderRadius: '50%', background: color, flexShrink: 0 }} />
+);
+
+/** The vendor a station reports through: its dot and its name. */
+export const VendorBadge: React.FC<{ vendor: VendorName; compact?: boolean }> = ({ vendor }) => (
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: TEXT_MUTED, whiteSpace: 'nowrap' }}>
+    <Dot color={VENDOR_COLOR[vendor]} />
     {vendor}
   </span>
 );
 
 export type PillTone = 'ok' | 'warn' | 'bad' | 'off';
-const PILL: Record<PillTone, { fg: string; bg: string }> = {
-  ok: { fg: '#15803D', bg: '#DCFCE7' },
-  warn: { fg: '#B45309', bg: '#FEF3C7' },
-  bad: { fg: '#B91C1C', bg: '#FEE2E2' },
-  off: { fg: '#4B5563', bg: '#F3F4F6' },
+const TONE: Record<PillTone, { dot: string; text: string }> = {
+  ok: { dot: STATUS_SUCCESS, text: TEXT },
+  warn: { dot: STATUS_WARNING, text: '#B45309' },
+  bad: { dot: STATUS_ERROR, text: '#B91C1C' },
+  off: { dot: '#A3A3A3', text: TEXT_MUTED },
 };
 
-/** A coloured word for a state: Onlayn, Oflayn, 2 alarm. */
+/** A state as a dot and a word: Onlayn, Oflayn, 2 alarm. Only trouble colours the word. */
 export const StatusPill: React.FC<{ tone: PillTone; children: React.ReactNode; tooltip?: string }> = ({
   tone,
   children,
@@ -104,16 +65,13 @@ export const StatusPill: React.FC<{ tone: PillTone; children: React.ReactNode; t
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
-        fontSize: 12,
-        fontWeight: 500,
-        color: PILL[tone].fg,
-        background: PILL[tone].bg,
-        borderRadius: 999,
-        padding: '1px 10px',
+        fontSize: 13,
+        color: TONE[tone].text,
         whiteSpace: 'nowrap',
+        fontVariantNumeric: 'tabular-nums',
       }}
     >
-      <span style={{ width: 6, height: 6, borderRadius: '50%', background: PILL[tone].fg }} />
+      <Dot color={TONE[tone].dot} />
       {children}
     </span>
   );
@@ -122,23 +80,18 @@ export const StatusPill: React.FC<{ tone: PillTone; children: React.ReactNode; t
 
 interface PanelProps {
   title?: React.ReactNode;
-  icon?: React.ReactNode;
   extra?: React.ReactNode;
   children: React.ReactNode;
-  bodyPadding?: number | string;
   style?: React.CSSProperties;
+  /** Accepted from older callers and not drawn. */
+  icon?: React.ReactNode;
+  /** 0 for content that brings its own rhythm (a table); anything else gets air under the heading. */
+  bodyPadding?: number | string;
 }
 
-/** A white surface with an optional heading row, the unit every redesigned page is built from. */
-export const Panel: React.FC<PanelProps> = ({ title, icon, extra, children, bodyPadding = 20, style }) => (
-  <section
-    style={{
-      background: '#fff',
-      border: `1px solid ${HAIRLINE}`,
-      borderRadius: 12,
-      ...style,
-    }}
-  >
+/** A section: a heading row with its controls, a hairline, the content. No box around it. */
+export const Panel: React.FC<PanelProps> = ({ title, extra, children, style, bodyPadding }) => (
+  <section style={{ minWidth: 0, marginTop: title ? 16 : 0, ...style, overflow: undefined, height: undefined }}>
     {(title || extra) && (
       <header
         style={{
@@ -147,17 +100,14 @@ export const Panel: React.FC<PanelProps> = ({ title, icon, extra, children, body
           justifyContent: 'space-between',
           gap: 12,
           flexWrap: 'wrap',
-          padding: '14px 20px',
+          paddingBottom: 12,
           borderBottom: `1px solid ${HAIRLINE}`,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, fontSize: 15, color: '#111827' }}>
-          {icon && <span style={{ color: TEXT_MUTED, display: 'inline-flex' }}>{icon}</span>}
-          {title}
-        </div>
+        <h2 style={{ margin: 0, fontWeight: 600, fontSize: 16, color: TEXT }}>{title}</h2>
         {extra}
       </header>
     )}
-    <div style={{ padding: bodyPadding }}>{children}</div>
+    <div style={{ paddingTop: title && bodyPadding !== 0 ? 12 : 0 }}>{children}</div>
   </section>
 );
