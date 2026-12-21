@@ -17,20 +17,23 @@ import {
   Descriptions,
   Badge,
   Avatar,
-  Layout,
   Input,
   Select,
   List,
   Drawer,
   Empty,
   Form,
-  Divider,
   Alert,
   Switch,
   Tooltip,
+  Segmented,
 } from 'antd';
 import { DESIGN_TOKENS } from '../../../constants/design-tokens';
-import type { TabsProps } from 'antd';
+import type { TabsProps, TableColumnsType } from 'antd';
+import { Link, useNavigate } from 'react-router-dom';
+import { Panel, StatTile, StatusPill, VendorBadge } from '../../../components/kit';
+import { TEXT_MUTED } from '../../../theme/tokens';
+import { VENDOR_COLOR } from '../../../theme/vendors';
 import {
   CloudServerOutlined,
   ThunderboltOutlined,
@@ -39,7 +42,6 @@ import {
   ExclamationCircleOutlined,
   ReloadOutlined,
   DatabaseOutlined,
-  DashboardOutlined,
   BellOutlined,
   SafetyCertificateOutlined,
   SunOutlined,
@@ -53,7 +55,6 @@ import {
   HomeOutlined,
   PhoneOutlined,
   MailOutlined,
-  BuildOutlined,
   PlusOutlined,
   // EditOutlined,
   BarChartOutlined,
@@ -104,10 +105,10 @@ import type {
   // HopeCloudAuthValidation,
 } from '../../../types/hopecloud';
 
-const { Title, Text } = Typography;
-const { Content } = Layout;
+const { Text } = Typography;
 
 const HopeCloudManagement: React.FC = () => {
+  const navigate = useNavigate();
   // Core state
   const [healthStatus, setHealthStatus] = useState<HopeCloudHealthStatus | null>(null);
   // const [batchStatus, setBatchStatus] = useState<HopeCloudBatchStatus | null>(null);
@@ -167,8 +168,8 @@ const HopeCloudManagement: React.FC = () => {
   // const [showAllColumns, setShowAllColumns] = useState(false);
   // const [viewMode, setViewMode] = useState<'simple' | 'detailed' | 'compact'>('simple');
   const [statusFilter, setStatusFilter] = useState<'all' | 'online' | 'offline'>('all');
-  const [regionFilter, setRegionFilter] = useState<string>('');
-  const [companyFilter, setCompanyFilter] = useState<string>('');
+  const [regionFilter] = useState<string>('');
+  const [companyFilter] = useState<string>('');
 
   // Filters
   const [stationFilter, setStationFilter] = useState('');
@@ -694,383 +695,182 @@ const HopeCloudManagement: React.FC = () => {
   ];
   */
 
-  // Stations content with enhanced design
+  // Stations: figure tiles and one table, in the shared redesign kit
   const StationsContent = () => {
-    const totalStations = Array.isArray(stations) ? stations.length : 0;
-    const onlineStations = Array.isArray(stations) ? stations.filter(s => s.status === 1).length : 0;
-    const offlineStations = totalStations - onlineStations;
+    const list = Array.isArray(stations) ? stations : [];
+    const totalStations = list.length;
+    const onlineStations = list.filter(s => s.status === 1).length;
     const activeAlarms = Array.isArray(alarms) ? alarms.filter(a => a.status === 'active').length : 0;
-    const totalPower = Array.isArray(stations) ? stations.reduce((sum, s) => sum + (s.nowKw || 0), 0) : 0;
-    const totalCapacity = Array.isArray(stations) ? stations.reduce((sum, s) => sum + (s.kwp || 0), 0) : 0;
-    const todayEnergy = Array.isArray(stations) ? stations.reduce((sum, s) => sum + (s.todayKwh || 0), 0) : 0;
+    const totalPower = list.reduce((sum, s) => sum + (s.nowKw || 0), 0);
+    const totalCapacity = list.reduce((sum, s) => sum + (s.kwp || 0), 0);
+    const todayEnergy = list.reduce((sum, s) => sum + (s.todayKwh || 0), 0);
+    const monthEnergy = list.reduce((sum, s) => sum + (s.monKwh || 0), 0);
+    const shown = getFilteredStations();
+    const fmt = (n: number, digits = 1) =>
+      (n || 0).toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-    return (
-      <div style={{ width: '100%', padding: '24px', background: '#f0f2f5', minHeight: '100vh', boxSizing: 'border-box' }}>
-        {/* Data Source Toggle */}
-        <Card style={{ marginBottom: 24 }}>
-          <Row justify="space-between" align="middle">
-            <Col>
-              <Title level={4} style={{ margin: 0 }}>
-                <DatabaseOutlined /> Data Source
-              </Title>
-            </Col>
-            <Col>
-              <Space size="large">
-                <Tooltip title={useDbSource ? "Switch to Live HopeCloud API" : "Switch to stored data"}>
-                  <Space>
-                    <CloudServerOutlined style={{ color: useDbSource ? '#bfbfbf' : DESIGN_TOKENS.status.success, fontSize: 20 }} />
-                    <Switch
-                      checked={useDbSource}
-                      onChange={setUseDbSource}
-                      checkedChildren={<DatabaseOutlined />}
-                      unCheckedChildren={<CloudServerOutlined />}
-                    />
-                    <DatabaseOutlined style={{ color: useDbSource ? DESIGN_TOKENS.status.success : '#bfbfbf', fontSize: 20 }} />
-                  </Space>
-                </Tooltip>
-                <Tag color={useDbSource ? 'blue' : 'green'} style={{ padding: '4px 12px', fontSize: 14 }}>
-                  {useDbSource ? 'Stored data' : 'Live HopeCloud API'}
-                </Tag>
-                {useDbSource && <DataAsOf timestamp={stationsDataAsOf} />}
-              </Space>
-            </Col>
-          </Row>
-        </Card>
-
-        {/* Gradient Statistics Cards */}
-        <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-          <Col xs={24} sm={12} md={6}>
-            <Card style={{ background: DESIGN_TOKENS.gradients.purple, border: 'none' }}>
-              <Statistic
-                title={<span style={{ color: 'rgba(255,255,255,0.9)' }}>Total Stations</span>}
-                value={totalStations}
-                prefix={<HomeOutlined style={{ color: '#fff' }} />}
-                valueStyle={{ color: '#fff' }}
-              />
-              <Progress
-                percent={totalStations > 0 ? Math.round((onlineStations / totalStations) * 100) : 0}
-                strokeColor="#fff"
-                showInfo={false}
-                style={{ marginTop: 8 }}
-              />
-              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 8, display: 'block' }}>
-                {onlineStations} online, {offlineStations} offline
-              </Text>
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Card style={{ background: DESIGN_TOKENS.gradients.pink, border: 'none' }}>
-              <Statistic
-                title={<span style={{ color: 'rgba(255,255,255,0.9)' }}>Current Power</span>}
-                value={totalPower.toFixed(1)}
-                suffix="kW"
-                prefix={<ThunderboltOutlined style={{ color: '#fff' }} />}
-                valueStyle={{ color: '#fff' }}
-              />
-              <Progress
-                percent={totalCapacity > 0 ? Math.min(Math.round((totalPower / totalCapacity) * 100), 100) : 0}
-                strokeColor="#fff"
-                showInfo={false}
-                style={{ marginTop: 8 }}
-              />
-              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 8, display: 'block' }}>
-                {totalCapacity > 0 ? `${Math.round((totalPower / totalCapacity) * 100)}% of ${totalCapacity.toFixed(0)} kWp` : 'No capacity on record'}
-              </Text>
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Card style={{ background: DESIGN_TOKENS.gradients.green, border: 'none' }}>
-              <Statistic
-                title={<span style={{ color: 'rgba(255,255,255,0.9)' }}>Today's Energy</span>}
-                value={todayEnergy.toFixed(1)}
-                suffix="kWh"
-                prefix={<SunOutlined style={{ color: '#fff' }} />}
-                valueStyle={{ color: '#fff' }}
-              />
-              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 8, display: 'block' }}>
-                Across {totalStations} station{totalStations === 1 ? '' : 's'}
-              </Text>
-            </Card>
-          </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Card style={{ background: DESIGN_TOKENS.gradients.orange, border: 'none' }}>
-              <Statistic
-                title={<span style={{ color: 'rgba(255,255,255,0.9)' }}>Active Alarms</span>}
-                value={activeAlarms}
-                prefix={<BellOutlined style={{ color: '#fff' }} />}
-                valueStyle={{ color: '#fff' }}
-              />
-              <Progress
-                percent={activeAlarms > 0 ? 100 : 0}
-                strokeColor="#fff"
-                showInfo={false}
-                style={{ marginTop: 8 }}
-                status={activeAlarms > 0 ? 'exception' : 'success'}
-              />
-              <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 8, display: 'block' }}>
-                {activeAlarms > 0 ? 'Attention required' : 'All systems normal'}
-              </Text>
-            </Card>
-          </Col>
-        </Row>
-
-        {/* Header */}
-        <div style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
-          <div>
-            <Title level={4} style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <DatabaseOutlined />
-              Power Stations Management
-              <Badge count={Array.isArray(stations) ? stations.length : 0} showZero style={{ backgroundColor: DESIGN_TOKENS.menu.primary }} />
-            </Title>
-            <Text type="secondary">
-              {getFilteredStations().length} of {stations.length} stations
-              {stationFilter && ` • Searching: "${stationFilter}"`}
-            </Text>
+    const columns: TableColumnsType<HopeCloudStation> = [
+      {
+        title: 'Stansiya',
+        dataIndex: 'name',
+        sorter: (a, b) => (a.name || '').localeCompare(b.name || ''),
+        render: (name: string, s) => (
+          <div style={{ minWidth: 0 }}>
+            <Link
+              to={`/admin/stations/hopecloud/${encodeURIComponent(String(s.id))}`}
+              style={{ fontWeight: 600, color: '#111827' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {name}
+            </Link>
+            {stationPlace(s) && <div style={{ fontSize: 12, color: TEXT_MUTED }}>{stationPlace(s)}</div>}
           </div>
-          <Space>
-            <Input
-              placeholder="Search stations..."
-              prefix={<SearchOutlined />}
-              value={stationFilter}
-              onChange={(e) => setStationFilter(e.target.value)}
-              style={{ width: 250 }}
-              allowClear
-            />
+        ),
+      },
+      {
+        title: 'Holati',
+        key: 'status',
+        width: 110,
+        render: (_, s) => (s.status === 1 ? <StatusPill tone="ok">Onlayn</StatusPill> : <StatusPill tone="off">Oflayn</StatusPill>),
+      },
+      {
+        title: 'kWp',
+        dataIndex: 'kwp',
+        align: 'right',
+        width: 90,
+        sorter: (a, b) => (a.kwp || 0) - (b.kwp || 0),
+        render: (v: number) => (v > 0 ? fmt(v, 1) : '—'),
+      },
+      {
+        title: 'Hozir (kW)',
+        dataIndex: 'nowKw',
+        align: 'right',
+        width: 110,
+        sorter: (a, b) => (a.nowKw || 0) - (b.nowKw || 0),
+        render: (v: number) => fmt(v, 2),
+      },
+      {
+        title: 'Bugun (kWh)',
+        dataIndex: 'todayKwh',
+        align: 'right',
+        width: 120,
+        sorter: (a, b) => (a.todayKwh || 0) - (b.todayKwh || 0),
+        render: (v: number) => fmt(v, 1),
+      },
+      {
+        title: 'Shu oy (kWh)',
+        dataIndex: 'monKwh',
+        align: 'right',
+        width: 130,
+        sorter: (a, b) => (a.monKwh || 0) - (b.monKwh || 0),
+        render: (v: number) => fmt(v, 0),
+      },
+      {
+        title: 'Jami (MWh)',
+        dataIndex: 'sumKwh',
+        align: 'right',
+        width: 120,
+        sorter: (a, b) => (a.sumKwh || 0) - (b.sumKwh || 0),
+        render: (v: number) => fmt((v || 0) / 1000, 2),
+      },
+      {
+        title: '',
+        key: 'actions',
+        width: 190,
+        align: 'right',
+        render: (_, s) => (
+          <Space size={8} onClick={(e) => e.stopPropagation()}>
             <Button
-              icon={<PlusOutlined />}
-              onClick={() => setCreateStationVisible(true)}
-              style={{
-                background: DESIGN_TOKENS.menu.primary,
-                borderColor: DESIGN_TOKENS.menu.primary,
-                color: '#fff'
+              size="small"
+              icon={<LineChartOutlined />}
+              onClick={() => {
+                setSelectedStationForHistory(s);
+                setStationHistoryVisible(true);
               }}
             >
-              Create Station
+              Tarix
+            </Button>
+            <Button size="small" icon={<EyeOutlined />} onClick={() => handleViewStationDetailsModal(s.id)}>
+              Batafsil
             </Button>
           </Space>
+        ),
+      },
+    ];
+
+    return (
+      <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(190px, 45%), 1fr))' }}>
+          <StatTile
+            icon={<ThunderboltOutlined />}
+            label="Hozirgi quvvat"
+            value={fmt(totalPower, 1)}
+            unit="kW"
+            color="#3B82F6"
+            hint={totalCapacity > 0 ? `Quvvatning ${Math.round((totalPower / totalCapacity) * 100)}%` : undefined}
+          />
+          <StatTile icon={<SunOutlined />} label="Bugun" value={fmt(todayEnergy, 1)} unit="kWh" color="#06B6D4" />
+          <StatTile icon={<BarChartOutlined />} label="Shu oy" value={fmt(monthEnergy, 0)} unit="kWh" color="#10B981" />
+          <StatTile
+            icon={<HomeOutlined />}
+            label="Stansiyalar"
+            value={`${onlineStations}/${totalStations}`}
+            unit="onlayn"
+            color={VENDOR_COLOR.HopeCloud}
+            hint={totalCapacity > 0 ? `Jami ${fmt(totalCapacity, 1)} kWp` : undefined}
+          />
+          <StatTile
+            icon={<BellOutlined />}
+            label="Ochiq alarmlar"
+            value={activeAlarms}
+            unit="ta"
+            color={activeAlarms > 0 ? '#EF4444' : '#8B5CF6'}
+          />
         </div>
 
-      {/* Stations Grid */}
-      <div>
-        {(!Array.isArray(stations) || stations.length === 0) && !loading ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="No stations available"
-          >
-            <Button
-              icon={<ReloadOutlined />}
-              onClick={fetchAllData}
-              style={{
-                background: '#13c2c2',
-                borderColor: '#13c2c2',
-                color: '#fff'
-              }}
-            >
-              Retry Loading
-            </Button>
-          </Empty>
-        ) : getFilteredStations().length === 0 && (stationFilter || statusFilter !== 'all' || regionFilter || companyFilter) ? (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={
-              <div>
-                <Text>No stations found matching your search criteria</Text>
-                <br />
-                <Text type="secondary" style={{ fontSize: '12px' }}>
-                  {stationFilter && `Search: "${stationFilter}" • `}
-                  {statusFilter !== 'all' && `Status: ${statusFilter} • `}
-                  {regionFilter && `Region: ${regionFilter} • `}
-                  {companyFilter && `Company: ${companyFilter}`}
-                </Text>
-              </div>
-            }
-          >
-            <Space>
-              <Button 
-                icon={<CloseOutlined />} 
-                onClick={() => {
-                  setStationFilter('');
-                  setStatusFilter('all');
-                  setRegionFilter('');
-                  setCompanyFilter('');
-                }}
-              >
-                Clear All Filters
+        <Panel
+          title="Stansiyalar"
+          icon={<HomeOutlined />}
+          bodyPadding={0}
+          extra={
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Segmented
+                value={statusFilter}
+                onChange={(v) => setStatusFilter(v as 'all' | 'online' | 'offline')}
+                options={[
+                  { value: 'all', label: `Hammasi ${totalStations}` },
+                  { value: 'online', label: `Onlayn ${onlineStations}` },
+                  { value: 'offline', label: `Oflayn ${totalStations - onlineStations}` },
+                ]}
+              />
+              <Input
+                placeholder="Qidirish"
+                prefix={<SearchOutlined style={{ color: TEXT_MUTED }} />}
+                value={stationFilter}
+                onChange={(e) => setStationFilter(e.target.value)}
+                style={{ width: 200 }}
+                allowClear
+              />
+              <Button icon={<PlusOutlined />} onClick={() => setCreateStationVisible(true)}>
+                Stansiya qo'shish
               </Button>
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={fetchAllData}
-                style={{
-                  background: '#13c2c2',
-                  borderColor: '#13c2c2',
-                  color: '#fff'
-                }}
-              >
-                Refresh Data
-              </Button>
-            </Space>
-          </Empty>
-        ) : (
-          <Row gutter={[16, 16]}>
-            {getFilteredStations().map((station) => (
-              <Col xs={24} sm={24} md={12} lg={12} xl={8} key={station.id}>
-                <Card
-                  hoverable
-                  style={{
-                    height: '100%',
-                    borderLeft: `4px solid ${station.status === 1 ? '#52c41a' : '#ff4d4f'}`,
-                    transition: 'all 0.3s ease'
-                  }}
-                  bodyStyle={{ padding: '20px' }}
-                >
-                  {/* Station Header */}
-                  <div style={{ marginBottom: 16 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-                      <div style={{ flex: 1 }}>
-                        <Title level={5} style={{ margin: 0, marginBottom: 4 }}>
-                          <HomeOutlined style={{ marginRight: 8, color: '#13c2c2' }} />
-                          {station.name}
-                        </Title>
-                        {stationPlace(station) && (
-                          <Text type="secondary" style={{ fontSize: 12 }}>
-                            {stationPlace(station)}
-                          </Text>
-                        )}
-                      </div>
-                      <Badge
-                        status={station.status === 1 ? 'success' : 'error'}
-                        text={
-                          <Text style={{
-                            fontSize: 12,
-                            fontWeight: 500,
-                            color: station.status === 1 ? '#52c41a' : '#ff4d4f'
-                          }}>
-                            {station.status === 1 ? 'Online' : 'Offline'}
-                          </Text>
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <Divider style={{ margin: '12px 0' }} />
-
-                  {/* Power Metrics */}
-                  <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                    <Col span={12}>
-                      <div style={{
-                        background: 'linear-gradient(135deg, #f9f0ff 0%, #ffffff 100%)',
-                        padding: '12px',
-                        borderRadius: '8px',
-                        border: '1px solid #f0f0f0'
-                      }}>
-                        <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 4 }}>
-                          Current Output
-                        </Text>
-                        <Title level={4} style={{ margin: 0, color: '#722ed1' }}>
-                          {(station.nowKw || 0).toFixed(1)} <Text style={{ fontSize: 14, color: '#722ed1' }}>kW</Text>
-                        </Title>
-                        {station.kwp > 0 && (
-                          <>
-                            <Progress
-                              percent={Math.min(Math.round(((station.nowKw || 0) / station.kwp) * 100), 100)}
-                              strokeColor="#722ed1"
-                              size="small"
-                              showInfo={false}
-                              style={{ marginTop: 4 }}
-                            />
-                            <Text type="secondary" style={{ fontSize: 10 }}>
-                              {Math.round(((station.nowKw || 0) / station.kwp) * 100)}% of {station.kwp.toFixed(0)} kWp
-                            </Text>
-                          </>
-                        )}
-                      </div>
-                    </Col>
-                    <Col span={12}>
-                      <div style={{
-                        background: 'linear-gradient(135deg, #f6ffed 0%, #ffffff 100%)',
-                        padding: '12px',
-                        borderRadius: '8px',
-                        border: '1px solid #f0f0f0'
-                      }}>
-                        <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 4 }}>
-                          Today's Gen
-                        </Text>
-                        <Title level={4} style={{ margin: 0, color: '#52c41a' }}>
-                          {(station.todayKwh || 0).toFixed(1)} <Text style={{ fontSize: 14, color: '#52c41a' }}>kWh</Text>
-                        </Title>
-                        <div style={{ marginTop: 8 }}>
-                          <Text type="secondary" style={{ fontSize: 10, display: 'block' }}>
-                            Month: {(station.monKwh || 0).toFixed(0)} kWh
-                          </Text>
-                          <Text type="secondary" style={{ fontSize: 10, display: 'block' }}>
-                            Total: {((station.sumKwh || 0) / 1000).toFixed(1)} MWh
-                          </Text>
-                        </div>
-                      </div>
-                    </Col>
-                  </Row>
-
-                  {/* Station Info (live data only: stored stations carry no owner or company) */}
-                  {(station.ownerName || station.companyName) && (
-                  <div style={{
-                    background: '#fafafa',
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    marginBottom: 12
-                  }}>
-                    <Space split={<Divider type="vertical" />} size="small" style={{ fontSize: 11 }}>
-                      {station.ownerName && (
-                        <Text type="secondary">
-                          <UserOutlined style={{ marginRight: 4 }} />
-                          {station.ownerName}
-                        </Text>
-                      )}
-                      {station.companyName && (
-                        <Text type="secondary">
-                          <BuildOutlined style={{ marginRight: 4 }} />
-                          {station.companyName}
-                        </Text>
-                      )}
-                    </Space>
-                  </div>
-                  )}
-
-                  {/* Action Buttons */}
-                  <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-                    <Button
-                      size="small"
-                      icon={<LineChartOutlined />}
-                      onClick={() => {
-                        setSelectedStationForHistory(station);
-                        setStationHistoryVisible(true);
-                      }}
-                      style={{
-                        borderColor: DESIGN_TOKENS.menu.primary,
-                        color: DESIGN_TOKENS.menu.primary
-                      }}
-                    >
-                      History
-                    </Button>
-                    <Button
-                      size="small"
-                      icon={<EyeOutlined />}
-                      onClick={() => handleViewStationDetailsModal(station.id)}
-                      type="primary"
-                      style={{
-                        background: DESIGN_TOKENS.menu.primary,
-                        borderColor: DESIGN_TOKENS.menu.primary,
-                      }}
-                    >
-                      Details
-                    </Button>
-                  </Space>
-                </Card>
-              </Col>
-            ))}
-          </Row>
-        )}
+            </div>
+          }
+        >
+          <Table<HopeCloudStation>
+            rowKey="id"
+            dataSource={shown}
+            columns={columns}
+            pagination={false}
+            scroll={{ x: 980 }}
+            locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Stansiya topilmadi" /> }}
+            onRow={(s) => ({
+              onClick: () => navigate(`/admin/stations/hopecloud/${encodeURIComponent(String(s.id))}`),
+              style: { cursor: 'pointer' },
+            })}
+          />
+        </Panel>
       </div>
-    </div>
     );
   };
 
@@ -1530,176 +1330,82 @@ const HopeCloudManagement: React.FC = () => {
       key: 'dashboard',
       label: (
         <Space>
-          <DashboardOutlined />
-          Dashboard
+          <HomeOutlined />
+          Stansiyalar
         </Space>
       ),
-      children: <div style={{ padding: 0, margin: 0, minHeight: 'calc(100vh - 120px)', width: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}><StationsContent /></div>,
+      children: <StationsContent />,
     },
-    {
-      key: 'stations',
-      label: (
-        <Space>
-          <DatabaseOutlined />
-          Stations
-          <Badge count={Array.isArray(stations) ? stations.length : 0} showZero size="small" />
-        </Space>
-      ),
-      children: <div style={{ padding: 0, margin: 0, minHeight: 'calc(100vh - 120px)', width: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}><StationsContent /></div>,
-    },
-    // {
-    //   key: 'sync',
-    //   label: (
-    //     <Space>
-    //       <SyncOutlined />
-    //       Data Sync
-    //     </Space>
-    //   ),
-    //   children: <div style={{ padding: 0, margin: 0, minHeight: 'calc(100vh - 120px)', width: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}><SyncContent /></div>,
-    // },
     {
       key: 'alarms',
       label: (
         <Space>
           <BellOutlined />
-          Alarms
-          <Badge count={Array.isArray(alarms) ? alarms.filter(a => a.status === 'active').length : 0} showZero size="small" />
+          Alarmlar
+          <Badge count={Array.isArray(alarms) ? alarms.filter(a => a.status === 'active').length : 0} size="small" />
         </Space>
       ),
-      children: <div style={{ padding: 0, margin: 0, minHeight: 'calc(100vh - 120px)', width: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}><AlarmsContent /></div>,
+      children: <AlarmsContent />,
     },
     {
       key: 'communication',
       label: (
         <Space>
           <WifiOutlined />
-          Communication
-          <Badge count={Array.isArray(communicationModules) ? communicationModules.length : 0} showZero size="small" />
+          Aloqa modullari
         </Space>
       ),
-      children: <div style={{ padding: 0, margin: 0, minHeight: 'calc(100vh - 120px)', width: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}><CommunicationModulesContent /></div>,
+      children: <CommunicationModulesContent />,
     },
     {
       key: 'users',
       label: (
         <Space>
           <TeamOutlined />
-          Users & Channels
+          Foydalanuvchilar
         </Space>
       ),
-      children: <div style={{ padding: 0, margin: 0, minHeight: 'calc(100vh - 120px)', width: '100%', overflowX: 'hidden', boxSizing: 'border-box' }}>{usersLoading && !usersLoaded ? <div style={{ padding: 48, textAlign: 'center' }}><Spin tip="Loading HopeCloud users…" /></div> : <UsersContent />}</div>,
+      children: usersLoading && !usersLoaded ? <div style={{ padding: 48, textAlign: 'center' }}><Spin /></div> : <UsersContent />,
     },
   ];
 
+
   return (
-    <Layout style={{ minHeight: '100vh', background: '#f0f2f5', margin: 0, padding: 0 }}>
-      <Content style={{ padding: 0, margin: 0, width: '100%', overflow: 'hidden' }}>
-        {/* Header */}
-        <div style={{ 
-          padding: '16px 24px', 
-          borderBottom: '1px solid #d9d9d9',
-          marginBottom: 0,
-          background: '#ffffff',
-          borderRadius: 0,
-          marginTop: 0,
-          boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-          width: '100%',
-          boxSizing: 'border-box'
-        }}>
-          <Row justify="space-between" align="middle" style={{ padding: 0, width: '100%' }}>
-            <Col>
-              <Space size="large">
-                <div style={{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '12px',
-                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)'
-                }}>
-                  <CloudServerOutlined style={{ color: '#fff', fontSize: '24px' }} />
-                </div>
-                <div>
-                  <Title level={2} style={{ margin: '0 0 4px 0', color: '#262626' }}>
-                    HopeCloud Management Platform
-                  </Title>
-                  <Text type="secondary" style={{ fontSize: '14px' }}>
-                    Comprehensive solar power monitoring and control system
-                  </Text>
-                  <br />
-                  <Space size="middle" style={{ marginTop: '8px' }}>
-                    <Badge 
-                      status={isHealthy ? 'success' : 'error'} 
-                      text={isHealthy ? 'Connected' : 'Connection Issues'} 
-                    />
-                    <Text type="secondary" style={{ fontSize: '12px' }}>
-                      |
-                    </Text>
-                    <Text type="secondary" style={{ fontSize: '12px' }}>
-                      {Array.isArray(stations) ? stations.length : 0} stations • {Array.isArray(alarms) ? alarms.filter(a => a.status === 'active').length : 0} active alarms
-                    </Text>
-                  </Space>
-                </div>
+    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <VendorBadge vendor="HopeCloud" />
+            {healthStatus &&
+              (isHealthy ? <StatusPill tone="ok">Ulangan</StatusPill> : <StatusPill tone="bad">Ulanishda muammo</StatusPill>)}
+            <span style={{ fontSize: 13, color: TEXT_MUTED }}>
+              {Array.isArray(stations) ? stations.length : 0} ta stansiya
+            </span>
+            {useDbSource && <DataAsOf timestamp={stationsDataAsOf} />}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <Tooltip title="Saqlangan ma'lumot tez ochiladi. Jonli rejimda so'rov to'g'ridan-to'g'ri HopeCloud'ga ketadi.">
+              <Space size={6}>
+                <span style={{ fontSize: 13, color: TEXT_MUTED }}>{useDbSource ? 'Saqlangan ma\'lumot' : 'Jonli HopeCloud'}</span>
+                <Switch
+                  checked={useDbSource}
+                  onChange={setUseDbSource}
+                  checkedChildren={<DatabaseOutlined />}
+                  unCheckedChildren={<CloudServerOutlined />}
+                />
               </Space>
-            </Col>
-            <Col>
-              <Button 
-                icon={<ReloadOutlined />} 
-                onClick={fetchAllData}
-                loading={loading}
-                size="large"
-              >
-                Refresh All Data
-              </Button>
-            </Col>
-          </Row>
+            </Tooltip>
+            <Button icon={<ReloadOutlined />} onClick={fetchAllData} loading={loading}>
+              Yangilash
+            </Button>
+          </div>
         </div>
 
         {loading ? (
-          <div style={{ 
-            textAlign: 'center', 
-            padding: '100px 0',
-            background: '#fff',
-            borderRadius: '8px',
-            boxShadow: '0 2px 4px rgba(0,0,0,0.02)'
-          }}>
+          <div style={{ textAlign: 'center', padding: '100px 0' }}>
             <Spin size="large" />
-            <div style={{ marginTop: 24 }}>
-              <Text style={{ fontSize: '16px', color: '#666' }}>
-                Loading HopeCloud data and services...
-              </Text>
-              <br />
-              <Text type="secondary" style={{ fontSize: '14px' }}>
-                This may take a few moments to fetch all API endpoints
-              </Text>
-            </div>
           </div>
         ) : (
-          <div style={{
-            background: '#fff',
-            borderRadius: '8px',
-            boxShadow: '0 2px 4px rgba(0,0,0,0.02)',
-            overflow: 'hidden'
-          }}>
-            <Tabs
-              activeKey={activeTab}
-              onChange={setActiveTab}
-              size="large"
-              items={tabItems}
-              style={{ margin: 0, width: '100%', overflow: 'hidden' }}
-              tabBarStyle={{ 
-                paddingLeft: '24px',
-                paddingRight: '24px',
-                marginBottom: 0,
-                background: '#ffffff',
-                borderBottom: '1px solid #d9d9d9',
-                width: '100%',
-                boxSizing: 'border-box'
-              }}
-            />
-          </div>
+          <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
         )}
 
         {/* Enhanced Station Details Modal */}
@@ -2553,7 +2259,6 @@ const HopeCloudManagement: React.FC = () => {
           )}
         </Modal>
 
-      </Content>
 
 
       {/* Communication Module Details Modal */}
@@ -2655,7 +2360,7 @@ const HopeCloudManagement: React.FC = () => {
         title={statisticsDashboardTitle}
       />
       
-    </Layout>
+    </div>
   );
 };
 
