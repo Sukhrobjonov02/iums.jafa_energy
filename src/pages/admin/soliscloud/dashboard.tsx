@@ -4,7 +4,6 @@ import type { ColumnsType } from 'antd/es/table';
 import {
   BellOutlined,
   CalendarOutlined,
-  DatabaseOutlined,
   HomeOutlined,
   SearchOutlined,
   SyncOutlined,
@@ -12,24 +11,12 @@ import {
 } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import solisCloudService from '../../../service/soliscloud.service';
+import { apiClient } from '../../../service/api-client';
+import { ApiUrls } from '../../../api/api-urls';
+import { agoUz } from '../../../components/kit/time';
 import { Panel, StatTile, StatusPill, VendorBadge } from '../../../components/kit';
 import { TEXT_MUTED } from '../../../theme/tokens';
 import { VENDOR_COLOR } from '../../../theme/vendors';
-
-/** SolisCloud sends a number and its unit separately ("kWh", "MWh", "GWh"). */
-const toKwh = (value: unknown, unit?: string): number => {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return 0;
-  const u = (unit || '').toLowerCase();
-  return u.startsWith('gwh') ? n * 1_000_000 : u.startsWith('mwh') ? n * 1000 : n;
-};
-
-const stationPowerKw = (station: any): number => {
-  const n = Number(station.power ?? station.pac);
-  if (!Number.isFinite(n)) return 0;
-  const u = String(station.powerStr || 'kW').toLowerCase();
-  return u === 'w' ? n / 1000 : u.startsWith('mw') ? n * 1000 : n;
-};
 
 /** 1 234.5 kWh below 10 MWh, 12.35 MWh above. */
 const energy = (kwh: number): { value: string; unit: string } =>
@@ -50,18 +37,16 @@ interface StationRow {
   monthKwh: number;
   yearKwh: number;
   totalKwh: number;
+  openAlarms: number;
 }
 
 type StatusFilter = 'all' | 'online' | 'offline';
 
 interface Loaded {
   stations: any[];
-  day: any[];
-  month: any[];
-  year: any[];
-  inverterStatus: any;
-  alarms: any[];
-  collectors: number;
+  devices: number;
+  devicesOnline: number;
+  dataAsOf: string | null;
 }
 
 const SolisCloudDashboard: React.FC = () => {
@@ -73,33 +58,19 @@ const SolisCloudDashboard: React.FC = () => {
   const [status, setStatus] = useState<StatusFilter>('all');
   const [query, setQuery] = useState('');
 
+  // The page used to ask SolisCloud itself seven times on every open, which took 15 s and more.
+  // It now reads what the sync already stored (the same source as the home page).
   const load = useCallback(async () => {
     try {
       setLoading(true);
       setFailed(false);
-      // The plants are in Tashkent (UTC+5); a UTC date is still "yesterday" until 05:00 there.
-      const tashkent = new Date(Date.now() + 5 * 3_600_000).toISOString();
-      const page = { pageNo: 1, pageSize: 100 };
-      const [stations, day, inverters, alarms, collectors] = await Promise.all([
-        solisCloudService.getStationDetailList(page),
-        solisCloudService.getStationDayList({ time: tashkent.slice(0, 10), ...page }),
-        solisCloudService.getInverterList(page),
-        solisCloudService.getAlarmList(page),
-        solisCloudService.getCollectorList(page),
-      ]);
-      // The month and year lists fail now and then; the detail list carries the same figures.
-      const [month, year] = await Promise.all([
-        solisCloudService.getStationMonthList({ month: tashkent.slice(0, 7), ...page }).catch(() => []),
-        solisCloudService.getStationYearList({ time: tashkent.slice(0, 4), ...page } as any).catch(() => []),
-      ]);
+      const response = await apiClient.get(ApiUrls.UNIFIED_SOLAR.GET_DATA);
+      const solis = (response.data?.data ?? response.data)?.soliscloud ?? {};
       setData({
-        stations: (stations as any)?.records ?? [],
-        day: (day as any) ?? [],
-        month: (month as any) ?? [],
-        year: (year as any) ?? [],
-        inverterStatus: (inverters as any)?.inverterStatusVo ?? {},
-        alarms: (alarms as any)?.records ?? [],
-        collectors: (collectors as any)?.records?.length ?? 0,
+        stations: Array.isArray(solis.stations) ? solis.stations : [],
+        devices: Number(solis.totalDevices) || 0,
+        devicesOnline: Number(solis.totalOnlineDevices) || 0,
+        dataAsOf: solis.dataAsOf ?? null,
       });
     } catch {
       setFailed(true);
@@ -125,33 +96,26 @@ const SolisCloudDashboard: React.FC = () => {
     }
   };
 
-  const rows: StationRow[] = useMemo(() => {
-    if (!data) return [];
-    const list = (x: any): any[] => (Array.isArray(x) ? x : []);
-    return data.stations.map((s: any) => {
-      // The batch energy lists identify the station by `id` (API manual p.96-101).
-      const same = (r: any) => String(r.stationId ?? r.id) === String(s.id);
-      const pick = (items: any[], own: number) => {
-        const n = Number(items.find(same)?.energy);
-        return Number.isFinite(n) ? n : own;
-      };
-      const kwp = Number(s.capacity);
-      return {
-        id: String(s.id),
-        name: s.stationName || String(s.id),
-        place: [s.cityStr || s.regionStr, s.countryStr === '乌兹别克斯坦' ? 'Uzbekistan' : s.countryStr].filter(Boolean).join(', '),
-        online: s.state === 1,
-        kwp: Number.isFinite(kwp) && kwp > 0 ? kwp : null,
-        nowKw: stationPowerKw(s),
-        todayKwh: pick(list(data.day), toKwh(s.dayEnergy ?? s.eToday, s.dayEnergyStr)),
-        monthKwh: pick(list(data.month), toKwh(s.monthEnergy, s.monthEnergyStr)),
-        yearKwh: pick(list(data.year), toKwh(s.yearEnergy, s.yearEnergyStr)),
-        totalKwh: toKwh(s.allEnergy ?? s.eTotal, s.allEnergyStr),
-      };
-    });
-  }, [data]);
-
-  const openAlarms = useMemo(() => (data?.alarms ?? []).filter((a: any) => String(a.state) === '0'), [data]);
+  const rows: StationRow[] = useMemo(
+    () =>
+      (data?.stations ?? []).map((s: any) => {
+        const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        return {
+          id: String(s.id),
+          name: s.name || String(s.id),
+          place: [s.city, s.country].filter(Boolean).join(', '),
+          online: s.state === 1,
+          kwp: n(s.installedCapacity) > 0 ? n(s.installedCapacity) : null,
+          nowKw: n(s.pac),
+          todayKwh: n(s.eToday),
+          monthKwh: n(s.eMonth),
+          yearKwh: n(s.eYear),
+          totalKwh: n(s.eTotal),
+          openAlarms: n(s.openAlarms),
+        };
+      }),
+    [data],
+  );
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -177,7 +141,7 @@ const SolisCloudDashboard: React.FC = () => {
   const today = energy(sum((r) => r.todayKwh));
   const month = energy(sum((r) => r.monthKwh));
   const total = energy(sum((r) => r.totalKwh));
-  const inv = data?.inverterStatus ?? {};
+  const openAlarms = sum((r) => r.openAlarms);
 
   const columns: ColumnsType<StationRow> = [
     {
@@ -198,6 +162,13 @@ const SolisCloudDashboard: React.FC = () => {
       dataIndex: 'online',
       width: 110,
       render: (v: boolean) => (v ? <StatusPill tone="ok">Onlayn</StatusPill> : <StatusPill tone="off">Oflayn</StatusPill>),
+    },
+    {
+      title: 'Alarm',
+      dataIndex: 'openAlarms',
+      width: 90,
+      sorter: (a, b) => a.openAlarms - b.openAlarms,
+      render: (v: number) => (v > 0 ? <StatusPill tone="bad">{v} ta</StatusPill> : <span style={{ color: TEXT_MUTED }}>—</span>),
     },
     {
       title: 'kWp',
@@ -255,7 +226,7 @@ const SolisCloudDashboard: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <VendorBadge vendor="SolisCloud" />
           <span style={{ fontSize: 13, color: TEXT_MUTED }}>
-            {rows.length} ta stansiya{kwpTotal > 0 ? ` · ${fixed(kwpTotal, 1)} kWp` : ''} · ma'lumot SolisCloud'dan to'g'ridan-to'g'ri
+            {rows.length} ta stansiya{kwpTotal > 0 ? ` · ${fixed(kwpTotal, 1)} kWp` : ''} {data?.dataAsOf ? ` · yangilangan: ${agoUz(data.dataAsOf)}` : ''}
           </span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
@@ -294,19 +265,15 @@ const SolisCloudDashboard: React.FC = () => {
           value={`${online}/${rows.length}`}
           unit="onlayn"
           color={VENDOR_COLOR.SolisCloud}
-          hint={`Invertorlar: ${inv.normal ?? 0}/${inv.all ?? 0} onlayn${inv.fault ? `, ${inv.fault} ta nosoz` : ''}`}
+          hint={`Qurilmalar: ${data?.devicesOnline ?? 0}/${data?.devices ?? 0} onlayn`}
         />
         <StatTile
           icon={<BellOutlined />}
           label="Ochiq alarmlar"
-          value={openAlarms.length}
+          value={openAlarms}
           unit="ta"
-          color={openAlarms.length > 0 ? '#EF4444' : '#8B5CF6'}
-          hint={
-            <span>
-              <DatabaseOutlined /> Kollektorlar: {data?.collectors ?? 0} ta
-            </span>
-          }
+          color={openAlarms > 0 ? '#EF4444' : '#8B5CF6'}
+          hint={<Link to="/admin/soliscloud/alarms">Alarmlar sahifasi</Link>}
         />
       </div>
 
@@ -348,38 +315,6 @@ const SolisCloudDashboard: React.FC = () => {
           })}
         />
       </Panel>
-
-      {openAlarms.length > 0 && (
-        <Panel
-          title={`Ochiq alarmlar (${openAlarms.length})`}
-          icon={<BellOutlined />}
-          bodyPadding={0}
-          extra={<Link to="/admin/soliscloud/alarms">Hammasini ko'rish</Link>}
-        >
-          <Table
-            rowKey={(a: any) => String(a.id ?? `${a.alarmDeviceSn}-${a.alarmBeginTime}-${a.alarmCode}`)}
-            dataSource={openAlarms.slice(0, 8)}
-            pagination={false}
-            scroll={{ x: 700 }}
-            columns={[
-              {
-                title: 'Alarm',
-                dataIndex: 'alarmMsg',
-                render: (v: string) => <span style={{ fontWeight: 600 }}>{v || '—'}</span>,
-              },
-              { title: 'Stansiya', dataIndex: 'stationName', render: (v: string) => v || '—' },
-              { title: 'Qurilma', dataIndex: 'alarmDeviceSn', render: (v: string) => v || '—' },
-              {
-                title: 'Darajasi',
-                dataIndex: 'alarmLevel',
-                width: 130,
-                render: (v: string) =>
-                  String(v) === '1' ? <StatusPill tone="warn">Ogohlantirish</StatusPill> : <StatusPill tone="bad">Jiddiy ({v})</StatusPill>,
-              },
-            ]}
-          />
-        </Panel>
-      )}
     </div>
   );
 };
