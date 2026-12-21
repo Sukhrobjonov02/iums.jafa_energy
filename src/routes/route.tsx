@@ -35,6 +35,7 @@ const PageLoader = () => (
 const AdminLayout = lazy(() => import("../pages/admin/admin-layout"));
 const Dashboard = lazy(() => import("../pages/admin/dashboard"));
 const StationPage = lazy(() => import("../pages/admin/station/station-page"));
+const VendorSection = lazy(() => import("../pages/admin/vendor/vendor-section"));
 const UserManagement = lazy(() => import("../pages/admin/users/user-management"));
 const UserStationsManagement = lazy(() => import("../pages/admin/user-stations/user-stations-management"));
 const HopeCloudManagement = lazy(() => import("../pages/admin/hopecloud/hopecloud-management"));
@@ -67,7 +68,6 @@ const FsolarRunRecords = lazy(() => import("../pages/admin/fsolar/run-records"))
 const FsolarDeviceAlarms = lazy(() => import("../pages/admin/fsolar/device-alarms"));
 
 // Lazy load SolisCloud pages
-const SolisCloudDashboard = lazy(() => import("../pages/admin/soliscloud/dashboard"));
 const SolisCloudStations = lazy(() => import("../pages/admin/soliscloud/stations"));
 const StationDetailPage = lazy(() => import("../pages/admin/soliscloud/station-detail"));
 const StationChartsPage = lazy(() => import("../pages/admin/soliscloud/station-charts"));
@@ -193,9 +193,10 @@ const router = createBrowserRouter(
       >
         <Route index element={<Suspense fallback={<PageLoader />}><Dashboard /></Suspense>} />
         <Route path="stations/:vendor/:id" element={<Suspense fallback={<PageLoader />}><StationPage /></Suspense>} />
+        <Route path="vendor/:vendor/:section" element={<Suspense fallback={<PageLoader />}><VendorSection /></Suspense>} />
         <Route path="sites" element={<Suspense fallback={<PageLoader />}><SitesManagement /></Suspense>} />
         <Route path="devices" element={<Suspense fallback={<PageLoader />}><DevicesManagement /></Suspense>} />
-        <Route path="hopecloud" element={<Navigate to="/admin/hopecloud/real-time-data" replace />} />
+        <Route path="hopecloud" element={<Navigate to="/admin/vendor/hopecloud/stations" replace />} />
         <Route path="hopecloud/real-time-data" element={<Suspense fallback={<PageLoader />}><HopeCloudManagement /></Suspense>} />
         <Route path="hopecloud/sync-data" element={<Suspense fallback={<PageLoader />}><SyncDataManagement /></Suspense>} />
         <Route path="fusion-solar" element={<Suspense fallback={<PageLoader />}><FusionSolarManagement /></Suspense>} />
@@ -225,8 +226,8 @@ const router = createBrowserRouter(
         <Route path="fsolar/records" element={<Suspense fallback={<PageLoader />}><FsolarRunRecords /></Suspense>} />
         <Route path="fsolar/alarms" element={<Suspense fallback={<PageLoader />}><FsolarDeviceAlarms /></Suspense>} />
         {/* SolisCloud routes */}
-        <Route path="soliscloud" element={<Navigate to="/admin/soliscloud/dashboard" replace />} />
-        <Route path="soliscloud/dashboard" element={<Suspense fallback={<PageLoader />}><SolisCloudDashboard /></Suspense>} />
+        <Route path="soliscloud" element={<Navigate to="/admin/vendor/soliscloud/stations" replace />} />
+        <Route path="soliscloud/dashboard" element={<Navigate to="/admin/vendor/soliscloud/stations" replace />} />
         <Route path="soliscloud/stations" element={<Suspense fallback={<PageLoader />}><SolisCloudStations /></Suspense>} />
         <Route path="soliscloud/stations/:id" element={<Suspense fallback={<PageLoader />}><StationDetailPage /></Suspense>} />
         <Route path="soliscloud/stations/:id/charts" element={<Suspense fallback={<PageLoader />}><StationChartsPage /></Suspense>} />
