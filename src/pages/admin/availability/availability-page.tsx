@@ -1,30 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Alert,
-  Card,
-  Col,
-  Empty,
-  Progress,
-  Row,
-  Segmented,
-  Space,
-  Spin,
-  Statistic,
-  Table,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { Alert, Empty, Progress, Segmented, Space, Spin, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { InfoCircleOutlined } from '@ant-design/icons';
+import {
+  CalendarOutlined,
+  ClockCircleOutlined,
+  DisconnectOutlined,
+  InfoCircleOutlined,
+  SafetyCertificateOutlined,
+} from '@ant-design/icons';
+import { Link } from 'react-router-dom';
+import { Panel, StatTile, StatusPill } from '../../../components/kit';
+import { TEXT_MUTED } from '../../../theme/tokens';
 import { availabilityService } from '../../../service/availability.service';
-import type {
-  AvailabilityInverter,
-  AvailabilityOutage,
-  AvailabilityReport,
-  AvailabilityStation,
-} from '../../../types/availability';
-import { providerTag } from './provider-tag';
+import type { AvailabilityInverter, AvailabilityOutage, AvailabilityReport, AvailabilityStation } from '../../../types/availability';
+import { vendorBadge } from './provider-tag';
 
 const { Text, Paragraph } = Typography;
 
@@ -53,10 +42,10 @@ const formatHours = (minutes: number): string =>
   `${new Intl.NumberFormat('uz-UZ', { maximumFractionDigits: 1 }).format(minutes / 60)} soat`;
 
 const pctColor = (pct: number | null): string => {
-  if (pct === null) return '#bfbfbf';
-  if (pct >= 98) return '#047857';
-  if (pct >= 90) return '#d48806';
-  return '#cf1322';
+  if (pct === null) return '#9CA3AF';
+  if (pct >= 98) return '#15803D';
+  if (pct >= 90) return '#B45309';
+  return '#B91C1C';
 };
 
 const PctBar: React.FC<{ pct: number | null }> = ({ pct }) =>
@@ -71,7 +60,6 @@ const PctBar: React.FC<{ pct: number | null }> = ({ pct }) =>
     </Space>
   );
 
-
 const OutageList: React.FC<{ outages: AvailabilityOutage[] }> = ({ outages }) => {
   if (!outages.length) return <Text type="secondary">Uzilish bo'lmagan</Text>;
   const sorted = [...outages].sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
@@ -82,12 +70,17 @@ const OutageList: React.FC<{ outages: AvailabilityOutage[] }> = ({ outages }) =>
       rowKey={(o) => o.start}
       dataSource={sorted}
       columns={[
-        { title: 'Boshlandi', dataIndex: 'start', width: 110, render: (v: string) => formatTime(v) },
+        {
+          title: 'Boshlandi',
+          dataIndex: 'start',
+          width: 110,
+          render: (v: string) => formatTime(v),
+        },
         {
           title: 'Tugadi',
           dataIndex: 'end',
           width: 130,
-          render: (v: string | null) => (v ? formatTime(v) : <Tag color="red">davom etmoqda</Tag>),
+          render: (v: string | null) => (v ? formatTime(v) : <StatusPill tone="bad">davom etmoqda</StatusPill>),
         },
         {
           title: "Yo'qotilgan vaqt",
@@ -101,13 +94,13 @@ const OutageList: React.FC<{ outages: AvailabilityOutage[] }> = ({ outages }) =>
           width: 150,
           render: (v: AvailabilityOutage['kind']) =>
             v === 'silent' ? (
-              <Tooltip title="Invertor hech narsa yubormadi: odatda elektr yoki internet uzilishi">
-                <Tag>Aloqa yo'q</Tag>
-              </Tooltip>
+              <StatusPill tone="off" tooltip="Invertor hech narsa yubormadi: odatda elektr yoki internet uzilishi">
+                Aloqa yo'q
+              </StatusPill>
             ) : (
-              <Tooltip title="Invertor aloqada edi, lekin ishlab chiqarmadi: nosozlik, tarmoq yoki o'chirilgan avtomat">
-                <Tag color="volcano">Ishlab chiqarmadi</Tag>
-              </Tooltip>
+              <StatusPill tone="warn" tooltip="Invertor aloqada edi, lekin ishlab chiqarmadi: nosozlik, tarmoq yoki o'chirilgan avtomat">
+                Ishlab chiqarmadi
+              </StatusPill>
             ),
         },
         {
@@ -120,21 +113,31 @@ const OutageList: React.FC<{ outages: AvailabilityOutage[] }> = ({ outages }) =>
   );
 };
 
-const InverterBlock: React.FC<{ inverter: AvailabilityInverter; single: boolean }> = ({ inverter, single }) => (
+const InverterBlock: React.FC<{
+  inverter: AvailabilityInverter;
+  single: boolean;
+}> = ({ inverter, single }) => (
   <div style={{ display: 'grid', gap: 8 }}>
     {!single || inverter.neverReported || inverter.connectionOnly || inverter.firstSeen ? (
       <Space wrap size={[12, 4]}>
         <Text strong>Invertor {inverter.sn}</Text>
         {!inverter.neverReported && <PctBar pct={inverter.availabilityPct} />}
         {inverter.neverReported && (
-          <Tag color="default">Hech ma'lumot yubormagan, hisobga olinmadi (almashtirilgan bo'lishi mumkin)</Tag>
+          <StatusPill tone="off">Hech ma'lumot yubormagan, hisobga olinmadi (almashtirilgan bo'lishi mumkin)</StatusPill>
         )}
         {inverter.connectionOnly && (
-          <Tooltip title="Bu qurilma hech qachon ishlab chiqarish quvvatini ko'rsatmagan, shuning uchun faqat aloqada bo'lgan vaqti hisoblanadi">
-            <Tag color="purple">Faqat aloqa bo'yicha</Tag>
-          </Tooltip>
+          <StatusPill
+            tone="off"
+            tooltip="Bu qurilma hech qachon ishlab chiqarish quvvatini ko'rsatmagan, shuning uchun faqat aloqada bo'lgan vaqti hisoblanadi"
+          >
+            Faqat aloqa bo'yicha
+          </StatusPill>
         )}
-        {inverter.firstSeen && <Tag color="cyan">{formatTime(inverter.firstSeen)} dan beri ulangan</Tag>}
+        {inverter.firstSeen && (
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            {formatTime(inverter.firstSeen)} dan beri ulangan
+          </Text>
+        )}
       </Space>
     ) : null}
     {!inverter.neverReported && <OutageList outages={inverter.outages} />}
@@ -151,9 +154,7 @@ const AvailabilityPage: React.FC = () => {
     let cancelled = false;
     setLoading(true);
     const from =
-      range === 'all'
-        ? '2000-01-01'
-        : new Date(Date.now() + TASHKENT_MS - (Number(range) - 1) * 86_400_000).toISOString().slice(0, 10);
+      range === 'all' ? '2000-01-01' : new Date(Date.now() + TASHKENT_MS - (Number(range) - 1) * 86_400_000).toISOString().slice(0, 10);
     availabilityService
       .getReport(from)
       .then((data) => {
@@ -177,9 +178,11 @@ const AvailabilityPage: React.FC = () => {
       dataIndex: 'name',
       render: (name: string, s) => (
         <Space direction="vertical" size={0}>
-          <Text strong>{name}</Text>
-          <Space size={4} wrap>
-            {providerTag(s.provider)}
+          <Link to={`/admin/stations/${s.provider}/${s.stationId}`} style={{ fontWeight: 600, color: '#111827' }}>
+            {name}
+          </Link>
+          <Space size={6} wrap>
+            {vendorBadge(s.provider)}
             {s.inverters.length > 1 && (
               <Text type="secondary" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
                 {s.inverters.length} ta invertor
@@ -222,16 +225,28 @@ const AvailabilityPage: React.FC = () => {
       dataIndex: 'downNow',
       filters: [{ text: 'Ishlamayotganlar', value: true }],
       onFilter: (v, s) => s.downNow === v,
-      render: (down: boolean) => (down ? <Tag color="red">Ishlamayapti</Tag> : <Tag color="green">Ishlayapti</Tag>),
+      render: (down: boolean) => (down ? <StatusPill tone="bad">Ishlamayapti</StatusPill> : <StatusPill tone="ok">Ishlayapti</StatusPill>),
     },
   ];
 
   return (
-    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
-      <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>
-          Ishlash foizi va to'xtab qolgan vaqt
-        </Typography.Title>
+    <div
+      style={{
+        display: 'grid',
+        gap: 16,
+        gridTemplateColumns: 'minmax(0, 1fr)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <Text type="secondary">Har bir stansiya kunduzi qancha vaqt ishlagani va qancha to'xtab qolgani</Text>
         <Segmented<Range>
           value={range}
           onChange={setRange}
@@ -241,58 +256,66 @@ const AvailabilityPage: React.FC = () => {
             { label: 'Boshidan', value: 'all' },
           ]}
         />
-      </Space>
+      </div>
 
       {failed && <Alert type="error" showIcon message="Ma'lumotni olib bo'lmadi. Sahifani yangilab ko'ring." />}
 
       <Spin spinning={loading}>
         {report && (
-          <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
-            <Row gutter={[16, 16]}>
-              <Col xs={12} lg={6}>
-                <Card size="small">
-                  <Statistic
-                    title="Butun park"
-                    value={report.fleet.availabilityPct ?? '—'}
-                    suffix={report.fleet.availabilityPct !== null ? '%' : undefined}
-                    precision={1}
-                    valueStyle={{ color: pctColor(report.fleet.availabilityPct) }}
-                  />
-                </Card>
-              </Col>
-              <Col xs={12} lg={6}>
-                <Card size="small">
-                  <Statistic title="To'xtab qolgan vaqt (jami)" value={formatHours(report.fleet.downMinutes)} />
-                </Card>
-              </Col>
-              <Col xs={12} lg={6}>
-                <Card size="small">
-                  <Statistic
-                    title="Hozir ishlamayotgan stansiyalar"
-                    value={downNow}
-                    suffix={`/ ${report.fleet.stations}`}
-                    valueStyle={{ color: downNow ? '#cf1322' : undefined }}
-                  />
-                </Card>
-              </Col>
-              <Col xs={12} lg={6}>
-                <Card size="small">
-                  <Statistic
-                    title={
-                      <Space size={4}>
-                        Davr
-                        <Tooltip title={`O'lchov ${report.measuredSince} dan boshlangan. Undan oldingi davr uchun 5 daqiqalik ma'lumot saqlanmagan.`}>
-                          <InfoCircleOutlined />
-                        </Tooltip>
-                      </Space>
-                    }
-                    value={`${report.from.slice(8, 10)}.${report.from.slice(5, 7)} – ${report.to.slice(8, 10)}.${report.to.slice(5, 7)}`}
-                  />
-                </Card>
-              </Col>
-            </Row>
+          <div
+            style={{
+              display: 'grid',
+              gap: 16,
+              gridTemplateColumns: 'minmax(0, 1fr)',
+            }}
+          >
+            <div
+              style={{
+                display: 'grid',
+                gap: 12,
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              }}
+            >
+              <StatTile
+                icon={<SafetyCertificateOutlined />}
+                label="Butun park"
+                color={pctColor(report.fleet.availabilityPct)}
+                value={report.fleet.availabilityPct === null ? '—' : report.fleet.availabilityPct.toFixed(1)}
+                unit={report.fleet.availabilityPct === null ? undefined : '%'}
+                hint="ishlash foizi"
+              />
+              <StatTile
+                icon={<ClockCircleOutlined />}
+                label="To'xtab qolgan vaqt"
+                color="#F59E0B"
+                value={formatHours(report.fleet.downMinutes)}
+                hint="hamma stansiyalar jami"
+              />
+              <StatTile
+                icon={<DisconnectOutlined />}
+                label="Hozir ishlamayapti"
+                color={downNow ? '#EF4444' : '#22C55E'}
+                value={downNow}
+                unit={`/ ${report.fleet.stations} stansiya`}
+              />
+              <StatTile
+                icon={<CalendarOutlined />}
+                label="Davr"
+                color="#3B82F6"
+                value={`${report.from.slice(8, 10)}.${report.from.slice(5, 7)} – ${report.to.slice(8, 10)}.${report.to.slice(5, 7)}`}
+                hint={
+                  <Tooltip
+                    title={`O'lchov ${report.measuredSince} dan boshlangan. Undan oldingi davr uchun 5 daqiqalik ma'lumot saqlanmagan.`}
+                  >
+                    <span>
+                      <InfoCircleOutlined /> o'lchov {report.measuredSince} dan
+                    </span>
+                  </Tooltip>
+                }
+              />
+            </div>
 
-            <Card size="small" styles={{ body: { padding: 0 } }}>
+            <Panel title="Stansiyalar" bodyPadding={0} style={{ overflow: 'hidden' }}>
               {report.stations.length ? (
                 <Table<AvailabilityStation>
                   rowKey={(s) => `${s.provider}:${s.stationId}`}
@@ -302,7 +325,13 @@ const AvailabilityPage: React.FC = () => {
                   scroll={{ x: 760 }}
                   expandable={{
                     expandedRowRender: (s) => (
-                      <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+                      <div
+                        style={{
+                          display: 'grid',
+                          gap: 16,
+                          gridTemplateColumns: 'minmax(0, 1fr)',
+                        }}
+                      >
                         {s.inverters.map((inv) => (
                           <InverterBlock key={inv.sn} inverter={inv} single={s.inverters.length === 1} />
                         ))}
@@ -313,16 +342,17 @@ const AvailabilityPage: React.FC = () => {
               ) : (
                 <Empty style={{ padding: 32 }} description="Stansiya yo'q" />
               )}
-            </Card>
+            </Panel>
 
-            <Paragraph type="secondary" style={{ fontSize: 13, margin: 0 }}>
-              Qanday hisoblanadi: kunduzi, quyosh chiqqandan 1 soat keyin va botishidan 1 soat oldingacha bo'lgan vaqt{' '}
-              {report.slotMinutes} daqiqalik bo'laklarga bo'linadi. Invertor bo'lakda quvvat bergan bo'lsa, u ishlagan hisoblanadi. Quvvat bermagan yoki
-              umuman ma'lumot yubormagan bo'lsa, to'xtagan hisoblanadi. Kechasi hisobga olinmaydi. Quyidagi vaqtlar ham hisobga olinmaydi:
-              bizning tizim ma'lumot yig'a olmagan vaqt va butun parkning ko'pi bir vaqtda quvvat bermagan vaqt (bulut yoki tarmoq).
-              Bu davr jami {formatHours(report.fleet.unknownMinutes)}. Vendor alarmi uzilish vaqtida ochiq bo'lgan
-              ogohlantirishni ko'rsatadi.
-            </Paragraph>
+            <Panel title="Qanday hisoblanadi" icon={<InfoCircleOutlined />} bodyPadding="14px 20px">
+              <Paragraph style={{ fontSize: 13, margin: 0, color: TEXT_MUTED }}>
+                Kunduzi, quyosh chiqqandan 1 soat keyin va botishidan 1 soat oldingacha bo'lgan vaqt {report.slotMinutes} daqiqalik
+                bo'laklarga bo'linadi. Invertor bo'lakda quvvat bergan bo'lsa, u ishlagan hisoblanadi. Quvvat bermagan yoki umuman ma'lumot
+                yubormagan bo'lsa, to'xtagan hisoblanadi. Kechasi hisobga olinmaydi. Quyidagi vaqtlar ham hisobga olinmaydi: bizning tizim
+                ma'lumot yig'a olmagan vaqt va butun parkning ko'pi bir vaqtda quvvat bermagan vaqt (bulut yoki tarmoq). Bu davr jami{' '}
+                {formatHours(report.fleet.unknownMinutes)}. Vendor alarmi uzilish vaqtida ochiq bo'lgan ogohlantirishni ko'rsatadi.
+              </Paragraph>
+            </Panel>
           </div>
         )}
       </Spin>
