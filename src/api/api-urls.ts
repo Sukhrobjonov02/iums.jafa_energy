@@ -145,6 +145,7 @@ export class ApiUrls {
     BASE: `${this.BASE_URL}/unified-solar`,
     GET_DATA: `${this.BASE_URL}/unified-solar/data`,
     GET_COMPARISON: `${this.BASE_URL}/unified-solar/comparison`,
+    STATION: (vendor: string, id: string) => `${this.BASE_URL}/unified-solar/stations/${vendor}/${encodeURIComponent(id)}`,
   };
 
   // SYNC HEALTH (freshness of stored vendor data)

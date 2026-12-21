@@ -131,6 +131,7 @@ const AdminLayout: React.FC = () => {
     <AppShell
       items={items}
       profilePath="/admin/profile"
+      titleFor={(path) => (path.startsWith("/admin/stations/") ? { section: "Stansiyalar", title: "Stansiya sahifasi" } : null)}
       fallbackName={isViewer ? "Kuzatuvchi" : "Admin"}
     />
   );
