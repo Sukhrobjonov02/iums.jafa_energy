@@ -6,7 +6,7 @@ export const providerTag = (p: VendorKey) =>
   p === 'hopecloud' ? (
     <Tag color="blue">HopeCloud</Tag>
   ) : p === 'huawei' ? (
-    <Tag color="red">Huawei</Tag>
+    <Tag color="cyan">Huawei</Tag>
   ) : (
     <Tag color="orange">SolisCloud</Tag>
   );
