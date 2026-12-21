@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Card, Col, Empty, Row, Segmented, Space, Spin, Statistic, Tag, Tooltip, Typography } from 'antd';
+import { Empty, Segmented, Spin, Tooltip } from 'antd';
 import {
   Bar,
   BarChart,
@@ -10,13 +10,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CloudOutlined, InfoCircleOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { Panel, StatTile, StatusPill } from '../kit';
+import { TEXT_MUTED } from '../../theme/tokens';
 import dayjs from 'dayjs';
 import forecastService from '../../service/forecast.service';
 import type { ForecastDay, ForecastHistoryDay, ForecastSummary } from '../../types/forecast';
 import { formatKwh, formatUzs, formatUzsShort } from '../../helpers/currency';
 
-const { Text } = Typography;
 
 /** WMO weather codes, grouped to the handful of words that matter for a solar day. */
 const weatherLabel = (code?: number): string => {
@@ -108,12 +108,7 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
     }));
   }, [summary, days]);
 
-  const header = (
-    <Space>
-      <CloudOutlined />
-      Ob-havo bo'yicha prognoz
-    </Space>
-  );
+  const header = "Ob-havo bo'yicha prognoz";
 
   // Two different numbers, and the card must not blur them. mapePct is how far yesterday's
   // forecast for today actually landed from the truth; it only exists once a forecast has
@@ -135,9 +130,9 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
         (acc.modelErrorPct !== null ? ` Formulaning o'z xatosi ${acc.modelErrorPct}%.` : '')
       }
     >
-      <Tag color={acc.mapePct <= 10 ? 'green' : acc.mapePct <= 20 ? 'gold' : 'red'}>
-        O'rtacha xato {acc.mapePct}%
-      </Tag>
+      <span>
+        <StatusPill tone={acc.mapePct <= 10 ? 'ok' : acc.mapePct <= 20 ? 'warn' : 'bad'}>O'rtacha xato {acc.mapePct}%</StatusPill>
+      </span>
     </Tooltip>
   ) : (
     <Tooltip
@@ -148,27 +143,23 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
           : '')
       }
     >
-      <Tag icon={<InfoCircleOutlined />}>
-        {acc.modelErrorPct !== null
-          ? `Formula xatosi ${acc.modelErrorPct}%`
-          : 'Aniqlik hali o\'lchanmagan'}
-      </Tag>
+      <span>{acc.modelErrorPct !== null ? `formula xatosi ${acc.modelErrorPct}%` : "aniqlik hali o'lchanmagan"}</span>
     </Tooltip>
   );
 
   if (loading) {
     return (
-      <Card title={header}>
+      <Panel title={header}>
         <div style={{ textAlign: 'center', padding: '32px 0' }}>
           <Spin />
         </div>
-      </Card>
+      </Panel>
     );
   }
 
   if (failed || !summary || summary.stations === 0 || summary.perDay.length === 0) {
     return (
-      <Card title={header}>
+      <Panel title={header}>
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={
@@ -177,12 +168,12 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
               : 'Prognoz hali hisoblanmagan. U har kuni soat 5:00 va 17:00 da yangilanadi.'
           }
         />
-      </Card>
+      </Panel>
     );
   }
 
   return (
-    <Card
+    <Panel
       title={header}
       extra={
         <Segmented
@@ -195,68 +186,50 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
         />
       }
     >
-      <Row gutter={[16, 16]}>
-        <Col xs={24} sm={8}>
-          <Statistic
-            title={`${days} kunda ishlab chiqarish`}
-            value={formatKwh(totals?.kwh)}
-            prefix={<ThunderboltOutlined style={{ color: '#faad14' }} />}
-          />
-        </Col>
-        <Col xs={24} sm={8}>
-          {/* Shortened so the tile holds a 15-day total; the exact figure is one hover away. */}
-          <Tooltip title={formatUzs(totals?.revenueUzs)}>
-            <div>
-              <Statistic
-                title={`${days} kunda daromad`}
-                value={formatUzsShort(totals?.revenueUzs)}
-                valueStyle={{ color: '#389e0d' }}
-              />
-            </div>
-          </Tooltip>
-        </Col>
-        <Col xs={24} sm={8}>
-          <Statistic
-            title="Kuniga o'rtacha"
-            value={formatKwh((totals?.kwh ?? 0) / Math.max(1, totals?.days ?? 1))}
-          />
-        </Col>
-      </Row>
+      <div
+        style={{
+          display: 'grid',
+          gap: '24px 32px',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 45%), 1fr))',
+          paddingTop: 4,
+        }}
+      >
+        <StatTile label={`${days} kunda ishlab chiqarish`} value={formatKwh(totals?.kwh)} />
+        {/* Shortened so the figure holds a 15-day total; the exact one is a hover away. */}
+        <Tooltip title={formatUzs(totals?.revenueUzs)}>
+          <div>
+            <StatTile label={`${days} kunda daromad`} value={formatUzsShort(totals?.revenueUzs)} />
+          </div>
+        </Tooltip>
+        <StatTile label="Kuniga o'rtacha" value={formatKwh((totals?.kwh ?? 0) / Math.max(1, totals?.days ?? 1))} />
+      </div>
 
-      <Space size={[6, 6]} wrap style={{ marginTop: 14 }}>
-        <Tag>{formatUzs(summary.pricePerKwhUzs)}/kWh</Tag>
-        <Tag color="blue">{summary.stations} ta stansiya</Tag>
-        {days === 15 && <Tag color="gold">8-15 kun aniqligi pastroq</Tag>}
-        {summary.issuedAt && (
-          <Tag>Hisoblangan: {dayjs(summary.issuedAt).format('DD MMM HH:mm')}</Tag>
-        )}
+      <div style={{ marginTop: 12, display: 'flex', gap: '4px 16px', flexWrap: 'wrap', fontSize: 13, color: TEXT_MUTED }}>
+        <span>{summary.stations} ta stansiya</span>
+        {summary.issuedAt && <span>hisoblangan: {dayjs(summary.issuedAt).format('DD.MM HH:mm')}</span>}
+        {accuracyTag}
+        {days === 15 && <span>8-15 kun aniqligi pastroq</span>}
         {summary.coordinatesApproximate && (
           <Tooltip title="Stansiyalarning aniq koordinatasi kiritilmagan, Toshkent markazi olingan.">
-            <Tag icon={<InfoCircleOutlined />}>Koordinata taxminiy</Tag>
+            <span>koordinata taxminiy</span>
           </Tooltip>
         )}
-        {accuracyTag}
-      </Space>
-
-      {summary.anyDefaultRatio && (
-        <Alert
-          style={{ marginTop: 14 }}
-          type="info"
-          showIcon
-          message="Ba'zi stansiyalar uchun taxminiy koeffitsiyent ishlatilgan"
-          description="Stansiyaning o'z tarixi yetarli bo'lsa, koeffitsiyent uning haqiqiy ishlab chiqarishidan o'lchanadi. Yetarli bo'lmaganda sozlamadagi qiymat olinadi va bu raqam haqiqatdan farq qilishi mumkin."
-        />
-      )}
+        {summary.anyDefaultRatio && (
+          <Tooltip title="Stansiyaning o'z tarixi yetarli bo'lsa, koeffitsiyent uning haqiqiy ishlab chiqarishidan o'lchanadi. Yetarli bo'lmaganda sozlamadagi qiymat olinadi va bu raqam haqiqatdan farq qilishi mumkin.">
+            <span>ba'zi stansiyalarda taxminiy koeffitsiyent</span>
+          </Tooltip>
+        )}
+      </div>
 
       {!compact && (
         <div style={{ marginTop: 18, height: 240 }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="kun" tick={{ fontSize: 12 }} />
+              <CartesianGrid stroke="#F0F0F0" vertical={false} />
+              <XAxis dataKey="kun" tick={{ fontSize: 12, fill: TEXT_MUTED }} axisLine={false} tickLine={false} />
               {/* Bare numbers on the axis: the unit is in the tooltip and the tile above,
                   and a " kWh" suffix on every tick wraps the labels onto two lines. */}
-              <YAxis tick={{ fontSize: 12 }} width={46} tickFormatter={(v: number) => String(Math.round(v))} />
+              <YAxis tick={{ fontSize: 12, fill: TEXT_MUTED }} axisLine={false} tickLine={false} width={46} tickFormatter={(v: number) => String(Math.round(v))} />
               <ChartTooltip
                 formatter={(value: any, name: string) =>
                   name === 'kWh' ? [`${value} kWh`, 'Ishlab chiqarish'] : [value, name]
@@ -266,7 +239,7 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
                   return row ? `${label} - ${row.obHavo}, ${row.harorat ?? '-'} C` : label;
                 }}
               />
-              <Bar dataKey="kWh" fill="#52c41a" radius={[3, 3, 0, 0]} />
+              <Bar dataKey="kWh" fill="#171717" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -277,21 +250,13 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
           days and in which direction, which is the part someone can act on. */}
       {!compact && historyData.length > 0 && (
         <div style={{ marginTop: 22 }}>
-          <Space size={[6, 6]} wrap style={{ marginBottom: 8 }}>
-            <Text strong>O'tgan kunlar: bashorat va haqiqat</Text>
-            <Tag>{historyData.length} kun</Tag>
-            {summary.accuracy?.mapePct !== null && summary.accuracy?.mapePct !== undefined && (
-              <Tag color={summary.accuracy.mapePct <= 10 ? 'green' : summary.accuracy.mapePct <= 20 ? 'gold' : 'red'}>
-                O'rtacha xato {summary.accuracy.mapePct}%
-              </Tag>
-            )}
-          </Space>
+          <div style={{ marginBottom: 8, fontWeight: 600 }}>O'tgan {historyData.length} kun: bashorat va haqiqat</div>
           <div style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={historyData} margin={{ top: 4, right: 8, left: 0, bottom: 4 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="kun" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} width={46} tickFormatter={(v: number) => String(Math.round(v))} />
+                <CartesianGrid stroke="#F0F0F0" vertical={false} />
+                <XAxis dataKey="kun" tick={{ fontSize: 12, fill: TEXT_MUTED }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: TEXT_MUTED }} axisLine={false} tickLine={false} width={46} tickFormatter={(v: number) => String(Math.round(v))} />
                 <ChartTooltip
                   formatter={(value: any, name: string) => [`${value} kWh`, name]}
                   labelFormatter={(label: string) => {
@@ -302,19 +267,15 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Bashorat" fill="#8c8c8c" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="Haqiqiy" fill="#52c41a" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="Bashorat" fill="#D4D4D4" radius={[2, 2, 0, 0]} />
+                <Bar dataKey="Haqiqiy" fill="#171717" radius={[2, 2, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
       )}
 
-      <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 10 }}>
-        Ustunlar kunlik ishlab chiqarish, kWh. Prognoz Open-Meteo quyosh radiatsiyasi modeliga asoslanadi. Daromad narxi sozlamada
-        belgilanadi va hozir {formatUzs(summary.pricePerKwhUzs)} / kWh.
-      </Text>
-    </Card>
+    </Panel>
   );
 };
 

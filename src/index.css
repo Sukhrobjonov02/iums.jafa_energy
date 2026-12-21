@@ -50,16 +50,17 @@
    a second border around every group, which is what made the sider read as a stack of green
    boxes. Ant Design already styles a dark menu; it only needed to be told the colours. */
 
-/* Sidebar group headings read as small caps labels, like section names, not as menu items. */
+/* Sidebar group headings: small quiet labels with air above them. */
+.iums-menu .ant-menu-item-selected { font-weight: 600; }
+.ant-table-thead > tr > th { font-weight: 500 !important; font-size: 13px; }
+body { font-variant-numeric: tabular-nums; }
 .iums-menu .ant-menu-item-group-title {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  padding-top: 14px !important;
+  font-weight: 400;
+  padding-top: 18px !important;
 }
 .iums-menu-rule {
   height: 1px;
-  background: #E7EAEE;
+  background: #EAEAEA;
   margin: 4px 6px;
 }
 

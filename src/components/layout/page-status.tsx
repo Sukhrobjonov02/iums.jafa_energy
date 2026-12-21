@@ -4,7 +4,7 @@ import { PageStatusDot } from "./PageStatusDot";
 
 /**
  * Which admin pages work, as last checked against production. Shown only to the maintainer, as a
- * dot after each menu label, so he can see at a glance what still needs fixing; every other
+ * dot after the label of a page that is not fully working, so he can see at a glance what still needs fixing; every other
  * account sees the plain menu. The map is part of the bundle, so it says nothing secret.
  */
 export type PageHealth = "ok" | "partial" | "broken";
@@ -61,7 +61,7 @@ export function withPageStatus(items: MenuProps["items"]): MenuProps["items"] {
     const status = typeof node.key === "string" ? PAGE_STATUS[node.key] : undefined;
     return {
       ...item,
-      ...(status ? { label: <span>{node.label}<PageStatusDot status={status} /></span> } : {}),
+      ...(status && status.health !== "ok" ? { label: <span>{node.label}<PageStatusDot status={status} /></span> } : {}),
       ...(node.children ? { children: withPageStatus(node.children) } : {}),
     } as (typeof items extends (infer T)[] | undefined ? T : never);
   });

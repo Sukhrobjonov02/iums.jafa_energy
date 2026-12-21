@@ -1,37 +1,37 @@
 import type { ThemeConfig } from 'antd';
 
 /**
- * One place where the brand colours live.
+ * One place where the colours and type live.
  *
- * 2026-12 redesign, after a look at the Deye Cloud console: a light frame (white sidebar and
- * header on a cool grey ground), white cards with a hairline border instead of shadows and
- * gradients, and the brand green kept for what the user acts on: the selected menu item, the
- * primary button, a link. Status colours keep their meaning (good, careful, wrong) and nothing
- * else.
+ * 2026-12 minimalist pass: one white surface, no cards, shadows or gradients. Sections are
+ * separated by space and a hairline. Text is near-black on white with one muted grey; the brand
+ * green is kept for what the user acts on (a link, the primary button). Colour otherwise appears
+ * only where it carries meaning: a status dot, a vendor dot.
  */
 
-/** Deep enough to read as a brand colour rather than a highlighter. */
 export const BRAND_GREEN = '#047857';
 export const BRAND_GREEN_DARK = '#064E3B';
 export const BRAND_GREEN_HOVER = '#059669';
-/** The selected menu item's ground, and other quiet green fills. */
 export const BRAND_GREEN_SOFT = '#ECFDF5';
 
-/** Cool grey ground; white cards sit on it the way they do in Deye's console. */
-export const PAGE_BG = '#F2F4F7';
+export const PAGE_BG = '#FFFFFF';
 export const SURFACE = '#FFFFFF';
-export const HAIRLINE = '#E7EAEE';
-export const TEXT = '#1F2937';
-export const TEXT_MUTED = '#6B7280';
+/** The quiet fill: a selected menu item, a hovered row, a segmented track. */
+export const SUBTLE = '#F5F5F5';
+export const HAIRLINE = '#EAEAEA';
+export const TEXT = '#171717';
+/** 4.7:1 on white, so small labels still pass AA. */
+export const TEXT_MUTED = '#6B6B6B';
 
-/** Kept as Ant Design's own semantics: these say good, careful, wrong, not "brand". */
-export const STATUS_SUCCESS = '#22C55E';
-export const STATUS_WARNING = '#F59E0B';
-export const STATUS_ERROR = '#EF4444';
-export const STATUS_INFO = '#3B82F6';
+/** These say good, careful, wrong, and nothing else uses them. */
+export const STATUS_SUCCESS = '#16A34A';
+export const STATUS_WARNING = '#D97706';
+export const STATUS_ERROR = '#DC2626';
+export const STATUS_INFO = '#2563EB';
 
+/** The reader's own system face: nothing to download, and figures line up with tabular-nums. */
 export const FONT_FAMILY =
-  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+  "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 
 export const theme: ThemeConfig = {
   token: {
@@ -44,56 +44,68 @@ export const theme: ThemeConfig = {
     colorBgLayout: PAGE_BG,
     colorText: TEXT,
     colorTextSecondary: TEXT_MUTED,
+    colorBorder: '#DCDCDC',
     colorBorderSecondary: HAIRLINE,
-    borderRadius: 8,
+    borderRadius: 6,
     fontSize: 14,
     fontFamily: FONT_FAMILY,
+    boxShadowTertiary: 'none',
   },
   components: {
     Layout: {
       bodyBg: PAGE_BG,
       headerBg: SURFACE,
       siderBg: SURFACE,
-      headerHeight: 60,
-      headerPadding: '0 24px',
+      headerHeight: 56,
+      headerPadding: '0 32px',
     },
     Menu: {
       itemBg: 'transparent',
       subMenuItemBg: 'transparent',
-      itemSelectedBg: BRAND_GREEN_SOFT,
-      itemSelectedColor: BRAND_GREEN,
-      itemHoverBg: '#F3F4F6',
-      itemColor: '#374151',
-      groupTitleColor: '#9CA3AF',
-      groupTitleFontSize: 11,
-      itemHeight: 38,
-      itemMarginInline: 10,
-      itemBorderRadius: 8,
+      itemSelectedBg: SUBTLE,
+      itemSelectedColor: TEXT,
+      itemActiveBg: SUBTLE,
+      itemHoverBg: SUBTLE,
+      itemColor: '#404040',
+      groupTitleColor: TEXT_MUTED,
+      groupTitleFontSize: 12,
+      itemHeight: 34,
+      itemMarginInline: 12,
+      itemBorderRadius: 6,
       activeBarBorderWidth: 0,
-      iconSize: 16,
+      iconSize: 15,
     },
     Card: {
-      borderRadiusLG: 12,
+      borderRadiusLG: 8,
       colorBorderSecondary: HAIRLINE,
       headerFontSize: 15,
     },
     Table: {
-      headerBg: '#F8FAFC',
+      headerBg: 'transparent',
       headerColor: TEXT_MUTED,
+      headerSortActiveBg: 'transparent',
+      headerSortHoverBg: SUBTLE,
+      bodySortBg: 'transparent',
       headerSplitColor: 'transparent',
-      rowHoverBg: '#F8FAFC',
+      rowHoverBg: '#FAFAFA',
       borderColor: HAIRLINE,
+      headerBorderRadius: 0,
     },
     Tabs: {
-      inkBarColor: BRAND_GREEN,
-      itemSelectedColor: BRAND_GREEN,
+      inkBarColor: TEXT,
+      itemSelectedColor: TEXT,
+      itemHoverColor: TEXT,
+      itemColor: TEXT_MUTED,
     },
     Button: {
       primaryShadow: 'none',
       defaultShadow: 'none',
+      dangerShadow: 'none',
     },
     Segmented: {
-      itemSelectedColor: BRAND_GREEN,
+      trackBg: SUBTLE,
+      itemSelectedColor: TEXT,
+      itemColor: TEXT_MUTED,
     },
   },
 };
