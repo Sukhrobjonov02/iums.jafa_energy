@@ -21,7 +21,13 @@ import { withoutKeys } from "../../components/layout/menu-tree";
 import { useAuth } from "../../helpers/hooks/useAuth";
 
 /** Pages the read-only viewer cannot use: they manage accounts or start syncs. */
-const VIEWER_HIDDEN = new Set(["/admin/users", "/admin/user-stations", "/admin/hopecloud/sync-data"]);
+const VIEWER_HIDDEN = new Set([
+  "/admin/users",
+  "/admin/user-stations",
+  "/admin/vendor/soliscloud/sync",
+  "/admin/vendor/hopecloud/sync",
+  "/admin/vendor/huawei/sync",
+]);
 
 /**
  * The admin menu, grouped by the job to be done rather than by inverter brand: first the whole
@@ -73,33 +79,24 @@ const AdminLayout: React.FC = () => {
       type: "group",
       label: "Vendor platformalar",
       children: [
-        {
-          key: "soliscloud",
-          icon: <CloudServerOutlined />,
-          label: "SolisCloud",
+        ...(
+          [
+            ["soliscloud", "SolisCloud", <CloudServerOutlined />],
+            ["hopecloud", "HopeCloud", <ApiOutlined />],
+            ["huawei", "Huawei", <ThunderboltOutlined />],
+          ] as const
+        ).map(([key, label, icon]) => ({
+          key,
+          icon,
+          label,
+          // The same four sections for every vendor.
           children: [
-            leaf("/admin/soliscloud/dashboard", "Umumiy ko'rinish"),
-            leaf("/admin/soliscloud/stations", "Stansiyalar"),
-            leaf("/admin/soliscloud/inverters", "Invertorlar"),
-            leaf("/admin/soliscloud/alarms", "Alarmlar"),
-            leaf("/admin/soliscloud/collectors", "Kollektorlar"),
+            leaf(`/admin/vendor/${key}/stations`, "Stansiyalar"),
+            leaf(`/admin/vendor/${key}/devices`, "Qurilmalar"),
+            leaf(`/admin/vendor/${key}/alarms`, "Alarmlar"),
+            leaf(`/admin/vendor/${key}/sync`, "Sinxronlash"),
           ],
-        },
-        {
-          key: "hopecloud",
-          icon: <ApiOutlined />,
-          label: "HopeCloud",
-          children: [
-            leaf("/admin/hopecloud/real-time-data", "Real vaqt"),
-            leaf("/admin/hopecloud/sync-data", "Sinxronlash"),
-          ],
-        },
-        {
-          key: "huawei",
-          icon: <ThunderboltOutlined />,
-          label: "Huawei",
-          children: [leaf("/admin/huawei", "Stansiyalar")],
-        },
+        })),
         {
           key: "fsolar",
           icon: <HddOutlined />,

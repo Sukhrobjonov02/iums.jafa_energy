@@ -13,8 +13,8 @@ export const VENDOR_COLOR: Record<VendorName, string> = {
 
 /** The vendor's own page in the menu, for "open at the vendor" links. */
 export const VENDOR_HOME: Record<VendorName, string> = {
-  SolisCloud: '/admin/soliscloud/stations',
-  HopeCloud: '/admin/hopecloud/real-time-data',
-  Huawei: '/admin/huawei',
+  SolisCloud: '/admin/vendor/soliscloud/stations',
+  HopeCloud: '/admin/vendor/hopecloud/stations',
+  Huawei: '/admin/vendor/huawei/stations',
   FSolar: '/admin/fsolar/realtime',
 };
