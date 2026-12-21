@@ -183,7 +183,13 @@ interface PlaneRow {
   sharePct: number | null;
 }
 
-const PlanesEditor: React.FC<{ name: string; rows: PlaneRow[]; onChange: (rows: PlaneRow[]) => void }> = ({ name, rows, onChange }) => {
+const PlanesEditor: React.FC<{
+  name: string;
+  rows: PlaneRow[];
+  onChange: (rows: PlaneRow[]) => void;
+  dcKwp: number | null;
+  onDcKwp: (v: number | null) => void;
+}> = ({ name, rows, onChange, dcKwp, onDcKwp }) => {
   const set = (i: number, patch: Partial<PlaneRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   // A direction saved as a plain number of degrees still has to show.
   const options = (az: number) => (DIRECTIONS.some((d) => d.value === az) ? DIRECTIONS : [...DIRECTIONS, { value: az, label: `Azimut ${az}°` }]);
@@ -191,6 +197,17 @@ const PlanesEditor: React.FC<{ name: string; rows: PlaneRow[]; onChange: (rows: 
     <div style={{ marginBottom: 8 }}>
       <Space wrap size={8} align="center">
         <Typography.Text strong style={{ minWidth: 160, display: 'inline-block' }}>{name}</Typography.Text>
+        <InputNumber
+          aria-label={`${name}: DC quvvat`}
+          value={dcKwp}
+          min={0.1}
+          max={100000}
+          step={1}
+          addonAfter="kWp"
+          placeholder="DC quvvat"
+          style={{ width: 170 }}
+          onChange={(v) => onDcKwp(v)}
+        />
         {rows.length === 0 && <Typography.Text type="secondary">kiritilmagan (gorizontal)</Typography.Text>}
         <Button size="small" icon={<PlusOutlined />} onClick={() => onChange([...rows, { tiltDeg: null, azimuthDeg: 0, sharePct: null }])}>
           {rows.length ? "Yana yo'nalish" : 'Qiyalikni kiritish'}
@@ -245,11 +262,13 @@ const ContractModal: React.FC<{
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const [planes, setPlanes] = useState<Record<string, PlaneRow[]>>({});
+  const [dcKwp, setDcKwp] = useState<Record<string, number | null>>({});
   const stationKeys: string[] = Form.useWatch('stationKeys', form) ?? [];
 
   useEffect(() => {
     if (!open) return;
     form.resetFields();
+    setDcKwp(Object.fromEntries((contract?.stations ?? []).map((s) => [key(s), s.dcKwp ?? null])));
     setPlanes(
       Object.fromEntries(
         (contract?.stations ?? []).map((s) => [
@@ -288,6 +307,7 @@ const ContractModal: React.FC<{
       }
       list.push({
         ...(previous.get(k) ?? { provider: provider as VendorKey, stationId: rest.join(':') }),
+        dcKwp: dcKwp[k] && dcKwp[k]! > 0 ? dcKwp[k]! : undefined,
         planes: rows.length ? rows.map((p) => ({ tiltDeg: p.tiltDeg as number, azimuthDeg: p.azimuthDeg, share: rows.length > 1 ? (p.sharePct as number) : 1 })) : undefined,
       });
     }
@@ -358,9 +378,10 @@ const ContractModal: React.FC<{
           {stationKeys.length > 0 && (
             <Col span={24}>
               <div style={{ marginBottom: 16 }}>
-                <div style={{ marginBottom: 4 }}>Panellar qiyaligi va yo'nalishi</div>
+                <div style={{ marginBottom: 4 }}>DC quvvat, panellar qiyaligi va yo'nalishi</div>
                 <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>
-                  Kiritilsa, hisobotdagi PR panel tekisligiga tushgan nurlanish bo'yicha hisoblanadi. Bo'sh qolsa, gorizontal nurlanish bo'yicha
+                  DC quvvat (kWp) bo'sh qolsa, vendor platformasidagi raqam olinadi; Availability vazni va PR shu quvvatga tayanadi.
+                  Qiyalik kiritilsa, hisobotdagi PR panel tekisligiga tushgan nurlanish bo'yicha hisoblanadi. Bo'sh qolsa, gorizontal nurlanish bo'yicha
                   (qishda PR 100% dan oshib ketishi mumkin). Panellar ikki tomonga qaragan bo'lsa, ikkala yo'nalishni ulushi bilan qo'shing.
                 </Typography.Text>
                 {stationKeys.map((k) => (
@@ -369,6 +390,8 @@ const ContractModal: React.FC<{
                     name={stations.find((s) => key(s) === k)?.name ?? k}
                     rows={planes[k] ?? []}
                     onChange={(rows) => setPlanes((all) => ({ ...all, [k]: rows }))}
+                    dcKwp={dcKwp[k] ?? null}
+                    onDcKwp={(v) => setDcKwp((all) => ({ ...all, [k]: v }))}
                   />
                 ))}
               </div>
