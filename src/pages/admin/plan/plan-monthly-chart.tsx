@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Empty, Select, Space, Spin, Typography } from 'antd';
 import { Panel } from '../../../components/kit';
+import { CHART_ENERGY, CHART_REFERENCE } from '../../../theme/tokens';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { forecastService } from '../../../service/forecast.service';
 import type { StationPlanYear } from '../../../types/forecast';
@@ -140,8 +141,8 @@ const PlanMonthlyChart: React.FC = () => {
                   />
                   <Tooltip formatter={(v: any, n: any) => [v === null ? '—' : fmt(Number(v)), n]} />
                   <Legend />
-                  <Bar dataKey="plan" name="Reja" fill="#D4D4D4" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="actual" name="Haqiqiy" fill="#171717" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="plan" name="Reja" fill={CHART_REFERENCE} radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="actual" name="Haqiqiy" fill={CHART_ENERGY} radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

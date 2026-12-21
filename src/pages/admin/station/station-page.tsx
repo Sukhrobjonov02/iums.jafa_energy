@@ -28,7 +28,7 @@ import {
   type StationHeader,
   type StationVendorKey,
 } from '../../../service/station-detail.service';
-import { HAIRLINE, TEXT_MUTED } from '../../../theme/tokens';
+import { CHART_ENERGY, CHART_POWER, HAIRLINE, TEXT_MUTED } from '../../../theme/tokens';
 
 /** The plants are in Uzbekistan; times are shown in its zone whatever the browser's is. */
 const SITE_OFFSET_MS = 5 * 3_600_000;
@@ -130,15 +130,15 @@ const PowerChart: React.FC<{ vendor: StationVendorKey; id: string }> = ({ vendor
           <AreaChart data={points} margin={{ top: 4, right: 8, left: -12, bottom: 0 }}>
             <defs>
               <linearGradient id="powerFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#3B82F6" stopOpacity={0.02} />
+                <stop offset="0%" stopColor={CHART_POWER} stopOpacity={0.18} />
+                <stop offset="100%" stopColor={CHART_POWER} stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid stroke="#EEF1F4" vertical={false} />
             <XAxis dataKey="time" tick={{ fontSize: 11, fill: TEXT_MUTED }} tickLine={false} axisLine={{ stroke: HAIRLINE }} minTickGap={40} />
             <YAxis tick={{ fontSize: 11, fill: TEXT_MUTED }} tickLine={false} axisLine={false} unit=" kW" width={64} />
             <ChartTooltip formatter={(v) => [`${fmt(Number(v), 2)} kW`, 'Quvvat']} labelFormatter={(l) => `Soat ${l}`} />
-            <Area type="monotone" dataKey="kw" stroke="#3B82F6" strokeWidth={2} fill="url(#powerFill)" isAnimationActive={false} />
+            <Area type="monotone" dataKey="kw" stroke={CHART_POWER} strokeWidth={2} fill="url(#powerFill)" isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       </ChartState>
@@ -185,7 +185,7 @@ const DailyChart: React.FC<{ vendor: StationVendorKey; id: string; kwp: number |
               formatter={(v) => [`${fmt(Number(v), 1)} kWh`, 'Ishlab chiqarildi']}
               labelFormatter={(l) => `${ym}-${String(l).padStart(2, '0')}`}
             />
-            <Bar dataKey="kwh" fill="#10B981" radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+            <Bar dataKey="kwh" fill={CHART_ENERGY} radius={[3, 3, 0, 0]} maxBarSize={18} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </ChartState>

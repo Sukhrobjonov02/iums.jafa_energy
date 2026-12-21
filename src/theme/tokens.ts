@@ -29,6 +29,15 @@ export const STATUS_WARNING = '#D97706';
 export const STATUS_ERROR = '#DC2626';
 export const STATUS_INFO = '#2563EB';
 
+/**
+ * The only colours a chart may use, each with one meaning everywhere: energy that was produced,
+ * power right now, and what was forecast. A plan or other reference stays grey.
+ */
+export const CHART_ENERGY = '#10B981';
+export const CHART_POWER = '#3B82F6';
+export const CHART_FORECAST = '#F59E0B';
+export const CHART_REFERENCE = '#D4D4D4';
+
 /** The reader's own system face: nothing to download, and figures line up with tabular-nums. */
 export const FONT_FAMILY =
   "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
