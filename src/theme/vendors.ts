@@ -7,7 +7,7 @@ export type VendorName = 'SolisCloud' | 'HopeCloud' | 'Huawei' | 'FSolar';
 export const VENDOR_COLOR: Record<VendorName, string> = {
   SolisCloud: '#F97316',
   HopeCloud: '#3B82F6',
-  Huawei: '#E11D48',
+  Huawei: '#0891B2',
   FSolar: '#8B5CF6',
 };
 
