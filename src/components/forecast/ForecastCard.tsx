@@ -11,7 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Panel, StatTile, StatusPill } from '../kit';
-import { TEXT_MUTED } from '../../theme/tokens';
+import { CHART_ENERGY, CHART_FORECAST, TEXT_MUTED } from '../../theme/tokens';
 import dayjs from 'dayjs';
 import forecastService from '../../service/forecast.service';
 import type { ForecastDay, ForecastHistoryDay, ForecastSummary } from '../../types/forecast';
@@ -239,7 +239,7 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
                   return row ? `${label} - ${row.obHavo}, ${row.harorat ?? '-'} C` : label;
                 }}
               />
-              <Bar dataKey="kWh" fill="#171717" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="kWh" fill={CHART_FORECAST} radius={[3, 3, 0, 0]} maxBarSize={56} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -267,8 +267,8 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Bashorat" fill="#D4D4D4" radius={[2, 2, 0, 0]} />
-                <Bar dataKey="Haqiqiy" fill="#171717" radius={[2, 2, 0, 0]} />
+                <Bar dataKey="Bashorat" fill={CHART_FORECAST} radius={[2, 2, 0, 0]} />
+                <Bar dataKey="Haqiqiy" fill={CHART_ENERGY} radius={[2, 2, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
