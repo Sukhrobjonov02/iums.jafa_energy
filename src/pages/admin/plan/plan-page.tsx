@@ -1,15 +1,21 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Card, Col, Empty, Row, Segmented, Space, Spin, Statistic, Table, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Empty, Segmented, Space, Spin, Table, Tooltip, Typography } from 'antd';
+import { AimOutlined, InfoCircleOutlined, PercentageOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons';
+import { Link } from 'react-router-dom';
+import { Panel, StatTile, StatusPill, type PillTone } from '../../../components/kit';
+import { TEXT_MUTED } from '../../../theme/tokens';
 import type { ColumnsType } from 'antd/es/table';
 import { forecastService } from '../../../service/forecast.service';
 import type { StationPlanReport } from '../../../types/forecast';
-import type { VendorKey } from '../../../types/availability';
-import { providerTag } from '../availability/provider-tag';
+import { vendorBadge } from '../availability/provider-tag';
 import PlanMonthlyChart from './plan-monthly-chart';
 
-const { Text, Paragraph, Title } = Typography;
+const { Text, Paragraph } = Typography;
 
-const pctColor = (pct: number | null) => (pct === null ? 'default' : pct >= 90 ? 'green' : pct >= 70 ? 'gold' : 'red');
+const pctTone = (pct: number | null): PillTone => (pct === null ? 'off' : pct >= 90 ? 'ok' : pct >= 70 ? 'warn' : 'bad');
+const PctPill = ({ value }: { value: number | null }) => (
+  <StatusPill tone={pctTone(value)}>{value === null ? '—' : `${value}%`}</StatusPill>
+);
 /** "2026-10-15" -> "15.10", joined for a tooltip. */
 const dateList = (dates?: string[]) => (dates ?? []).map((d) => `${d.slice(8, 10)}.${d.slice(5, 7)}`).join(', ');
 const kwh = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2)} MWh` : `${v.toFixed(0)} kWh`);
@@ -31,7 +37,7 @@ const PlanPage: React.FC = () => {
     forecastService
       .getPlan(windowDays)
       .then((data) => !cancelled && setRows(data))
-      .catch((e) => !cancelled && setError(e?.message ?? 'Yuklab bo\'lmadi'));
+      .catch((e) => !cancelled && setError(e?.message ?? "Yuklab bo'lmadi"));
     return () => {
       cancelled = true;
     };
@@ -55,12 +61,23 @@ const PlanPage: React.FC = () => {
       dataIndex: 'stationName',
       render: (name: string | null, r) => (
         <Space direction="vertical" size={0}>
-          <Text strong>{name ?? r.stationId}</Text>
-          {providerTag(r.provider as VendorKey)}
+          {r.provider === 'fsolar' ? (
+            <Text strong>{name ?? r.stationId}</Text>
+          ) : (
+            <Link to={`/admin/stations/${r.provider}/${r.stationId}`} style={{ fontWeight: 600, color: '#111827' }}>
+              {name ?? r.stationId}
+            </Link>
+          )}
+          {vendorBadge(r.provider)}
         </Space>
       ),
     },
-    { title: 'Panel', dataIndex: 'kwp', align: 'right', render: (v: number) => `${v} kWp` },
+    {
+      title: 'Panel',
+      dataIndex: 'kwp',
+      align: 'right',
+      render: (v: number) => `${v} kWp`,
+    },
     {
       title: "Va'da",
       dataIndex: 'yieldKwhPerKwp',
@@ -78,12 +95,21 @@ const PlanPage: React.FC = () => {
             <span>
               {v} kWh/kWp{r.yieldIsDefault ? '*' : ''}
             </span>
-            {r.ownMonthly && <Text type="secondary" style={{ fontSize: 12 }}>PVsyst</Text>}
+            {r.ownMonthly && (
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                PVsyst
+              </Text>
+            )}
           </Space>
         </Tooltip>
       ),
     },
-    { title: 'Reja (davr)', dataIndex: 'promisedKwh', align: 'right', render: (v: number) => kwh(v) },
+    {
+      title: 'Reja (davr)',
+      dataIndex: 'promisedKwh',
+      align: 'right',
+      render: (v: number) => kwh(v),
+    },
     {
       title: 'Haqiqiy',
       dataIndex: 'actualKwh',
@@ -106,7 +132,7 @@ const PlanPage: React.FC = () => {
       dataIndex: 'deliveredPct',
       align: 'right',
       sorter: (a, b) => (a.deliveredPct ?? 999) - (b.deliveredPct ?? 999),
-      render: (v: number | null) => <Tag color={pctColor(v)}>{v === null ? '—' : `${v}%`}</Tag>,
+      render: (v: number | null) => <PctPill value={v} />,
     },
     {
       title: (
@@ -118,7 +144,7 @@ const PlanPage: React.FC = () => {
       align: 'right',
       defaultSortOrder: 'ascend',
       sorter: (a, b) => (a.workingPct ?? 999) - (b.workingPct ?? 999),
-      render: (v: number | null) => <Tag color={pctColor(v)}>{v === null ? '—' : `${v}%`}</Tag>,
+      render: (v: number | null) => <PctPill value={v} />,
     },
     {
       title: (
@@ -130,11 +156,9 @@ const PlanPage: React.FC = () => {
       align: 'right',
       render: (v: number, r) =>
         v > 0 ? (
-          <Tooltip title={dateList(r.breakdownDates)}>
-            <Tag color="red">
-              {v} / {r.days}
-            </Tag>
-          </Tooltip>
+          <StatusPill tone="bad" tooltip={dateList(r.breakdownDates)}>
+            {v} / {r.days}
+          </StatusPill>
         ) : (
           <Text type="secondary">0 / {r.days}</Text>
         ),
@@ -149,13 +173,13 @@ const PlanPage: React.FC = () => {
       align: 'right',
       render: (v: number | undefined, r) =>
         v ? (
-          <Tooltip title={dateList(r.silentDates)}>
-            <Tag color="orange">{v}</Tag>
-          </Tooltip>
+          <StatusPill tone="warn" tooltip={dateList(r.silentDates)}>
+            {v}
+          </StatusPill>
         ) : r.noDataDays ? (
-          <Tooltip title={dateList(r.noDataDates)}>
-            <Tag>{r.noDataDays} kun noma'lum</Tag>
-          </Tooltip>
+          <StatusPill tone="off" tooltip={dateList(r.noDataDates)}>
+            {r.noDataDays} kun noma'lum
+          </StatusPill>
         ) : (
           <Text type="secondary">0</Text>
         ),
@@ -163,11 +187,23 @@ const PlanPage: React.FC = () => {
   ];
 
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
-        <Title level={3} style={{ margin: 0 }}>
-          Reja va haqiqat
-        </Title>
+    <div
+      style={{
+        display: 'grid',
+        gap: 16,
+        gridTemplateColumns: 'minmax(0, 1fr)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
+          flexWrap: 'wrap',
+        }}
+      >
+        <Text type="secondary">O'rnatishda va'da qilingan ishlab chiqarish va stansiya haqiqatda bergani</Text>
         <Segmented
           value={windowDays}
           onChange={(v) => setWindowDays(v as 30 | 90)}
@@ -176,74 +212,79 @@ const PlanPage: React.FC = () => {
             { label: '90 kun', value: 90 },
           ]}
         />
-      </Space>
+      </div>
 
       {error && <Alert type="error" showIcon message={error} />}
 
       <Spin spinning={rows === null && !error}>
-        <Row gutter={[16, 16]}>
-          <Col xs={12} md={6}>
-            <Card size="small">
-              <Statistic title="Reja (davr)" value={kwh(totals.promised)} />
-            </Card>
-          </Col>
-          <Col xs={12} md={6}>
-            <Card size="small">
-              <Statistic title="Haqiqiy" value={kwh(totals.actual)} />
-            </Card>
-          </Col>
-          <Col xs={12} md={6}>
-            <Card size="small">
-              <Statistic
-                title="Bajarilishi"
-                value={totals.pct === null ? '—' : `${totals.pct.toFixed(1)}%`}
-                valueStyle={{ color: totals.pct !== null && totals.pct < 70 ? '#cf1322' : undefined }}
-              />
-            </Card>
-          </Col>
-          <Col xs={12} md={6}>
-            <Card size="small">
-              <Statistic title="Ishlaganda ham 70% dan past" value={`${totals.under} ta stansiya`} />
-            </Card>
-          </Col>
-        </Row>
+        <div
+          style={{
+            display: 'grid',
+            gap: 12,
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          }}
+        >
+          <StatTile icon={<AimOutlined />} label="Reja" color="#6B7280" value={kwh(totals.promised)} hint={`oxirgi ${windowDays} kun`} />
+          <StatTile
+            icon={<ThunderboltOutlined />}
+            label="Haqiqiy"
+            color="#3B82F6"
+            value={kwh(totals.actual)}
+            hint={`oxirgi ${windowDays} kun`}
+          />
+          <StatTile
+            icon={<PercentageOutlined />}
+            label="Bajarilishi"
+            color={totals.pct === null ? '#6B7280' : totals.pct >= 90 ? '#22C55E' : totals.pct >= 70 ? '#F59E0B' : '#EF4444'}
+            value={totals.pct === null ? '—' : totals.pct.toFixed(1)}
+            unit={totals.pct === null ? undefined : '%'}
+            hint="haqiqiy / reja"
+          />
+          <StatTile
+            icon={<WarningOutlined />}
+            label="70% dan past"
+            color={totals.under ? '#EF4444' : '#22C55E'}
+            value={totals.under}
+            unit="ta stansiya"
+            hint="ishlagan kunlarda ham"
+          />
+        </div>
 
         <div style={{ marginTop: 16 }}>
           <PlanMonthlyChart />
         </div>
 
-        <Card size="small" style={{ marginTop: 16 }}>
+        <Panel title="Stansiyalar" bodyPadding={0} style={{ marginTop: 16, overflow: 'hidden' }}>
           {rows && rows.length === 0 ? (
-            <Empty description="Rejasi kiritilgan stansiya yo'q" />
+            <Empty style={{ padding: 32 }} description="Rejasi kiritilgan stansiya yo'q" />
           ) : (
             <Table<StationPlanReport>
               rowKey={(r) => `${r.provider}:${r.stationId}`}
               columns={columns}
               dataSource={rows ?? []}
               pagination={false}
-              size="middle"
               scroll={{ x: 900 }}
             />
           )}
-        </Card>
+        </Panel>
       </Spin>
 
-      <Paragraph type="secondary" style={{ fontSize: 13, margin: 0 }}>
-        Reja: panel quvvati (kWp) × o'rnatishda va'da qilingan yillik ishlab chiqarish (kWh/kWp), oylarga JAFA'ning
-        hisob jadvalidagi ulush bo'yicha taqsimlangan (iyulda eng ko'p, dekabrda eng kam). Ma'lumot: Status_V 2.0.xlsx.
-        "PVsyst" belgili stansiyada reja o'zining PVsyst hisobidagi oyma-oy kWh; ishga tushgan oyi ishlagan kunlariga
-        qarab bo'linadi (masalan, Sho'rchi Don 15-noyabrdan: noyabr rejasi 30 kundan 16 kuni).
-        Kunlar vendorning o'z kunlik hisobotidan olinadi va har kuni qayta yuklanadi, shuning uchun bizning tizimimiz
-        ishlamagan kunlar (masalan, 16–18 oktabr) ham to'ldiriladi. SolisCloud'da davrning ishlab chiqarishi invertor
-        hisoblagichidan olinadi: vendor kunlik hisoboti datalogger aloqasi uzilgan kunlarni 0 ko'rsatadi, hisoblagich esa
-        o'sha kunlarda ham ishlab chiqarilganini hisoblaydi. Shunday kunlar "Aloqa uzilgan" deb sanaladi, buzilish emas.
-        Buzilish kuni: stansiya shu kuni boshqa stansiyalar bergan kWh/kWp ning choragidan kam bergan kun, shuning uchun
-        hammaga bir xil ta'sir qilgan bulutli kun buzilish hisoblanmaydi. "Ishlagan kunlarda" ustuni buzilish kunlarini chiqarib
-        tashlaydi: u stansiya ishlaganda va'da qilinganini beryaptimi, degan savolga javob. 70% dan past bo'lsa,
-        panellar, string yoki invertor sozlamasini joyida tekshirish kerak. Bu reja prognozga qo'shilmagan: sinovda u
-        kunlik prognoz sifatida ob-havo modelidan ancha yomon chiqdi.
-      </Paragraph>
-    </Space>
+      <Panel title="Qanday hisoblanadi" icon={<InfoCircleOutlined />} bodyPadding="14px 20px">
+        <Paragraph style={{ fontSize: 13, margin: 0, color: TEXT_MUTED }}>
+          Reja: panel quvvati (kWp) × o'rnatishda va'da qilingan yillik ishlab chiqarish (kWh/kWp), oylarga JAFA'ning hisob jadvalidagi
+          ulush bo'yicha taqsimlangan (iyulda eng ko'p, dekabrda eng kam). Ma'lumot: Status_V 2.0.xlsx. "PVsyst" belgili stansiyada reja
+          o'zining PVsyst hisobidagi oyma-oy kWh; ishga tushgan oyi ishlagan kunlariga qarab bo'linadi (masalan, Sho'rchi Don 15-noyabrdan:
+          noyabr rejasi 30 kundan 16 kuni). Kunlar vendorning o'z kunlik hisobotidan olinadi va har kuni qayta yuklanadi, shuning uchun
+          bizning tizimimiz ishlamagan kunlar (masalan, 16–18 oktabr) ham to'ldiriladi. SolisCloud'da davrning ishlab chiqarishi invertor
+          hisoblagichidan olinadi: vendor kunlik hisoboti datalogger aloqasi uzilgan kunlarni 0 ko'rsatadi, hisoblagich esa o'sha kunlarda
+          ham ishlab chiqarilganini hisoblaydi. Shunday kunlar "Aloqa uzilgan" deb sanaladi, buzilish emas. Buzilish kuni: stansiya shu kuni
+          boshqa stansiyalar bergan kWh/kWp ning choragidan kam bergan kun, shuning uchun hammaga bir xil ta'sir qilgan bulutli kun buzilish
+          hisoblanmaydi. "Ishlagan kunlarda" ustuni buzilish kunlarini chiqarib tashlaydi: u stansiya ishlaganda va'da qilinganini
+          beryaptimi, degan savolga javob. 70% dan past bo'lsa, panellar, string yoki invertor sozlamasini joyida tekshirish kerak. Bu reja
+          prognozga qo'shilmagan: sinovda u kunlik prognoz sifatida ob-havo modelidan ancha yomon chiqdi.
+        </Paragraph>
+      </Panel>
+    </div>
   );
 };
 

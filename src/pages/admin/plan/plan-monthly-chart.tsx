@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Card, Empty, Select, Space, Spin, Typography } from 'antd';
+import { Alert, Empty, Select, Space, Spin, Typography } from 'antd';
+import { Panel } from '../../../components/kit';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { forecastService } from '../../../service/forecast.service';
 import type { StationPlanYear } from '../../../types/forecast';
@@ -68,12 +69,17 @@ const PlanMonthlyChart: React.FC = () => {
     const year = data.reduce((a, d) => a + d.planAll, 0);
     const plan = measured.reduce((a, d) => a + d.plan, 0);
     const actual = measured.reduce((a, d) => a + (d.actual ?? 0), 0);
-    return { year, plan, actual, months: measured.length, pct: plan > 0 ? (actual / plan) * 100 : null };
+    return {
+      year,
+      plan,
+      actual,
+      months: measured.length,
+      pct: plan > 0 ? (actual / plan) * 100 : null,
+    };
   }, [data]);
 
   return (
-    <Card
-      size="small"
+    <Panel
       title="Oylar bo'yicha ishlab chiqarish"
       extra={
         <Space wrap>
@@ -85,13 +91,19 @@ const PlanMonthlyChart: React.FC = () => {
             optionFilterProp="label"
             options={[
               { value: ALL, label: 'Hammasi' },
-              ...(rows ?? []).map((r) => ({ value: keyOf(r), label: r.stationName ?? r.stationId })),
+              ...(rows ?? []).map((r) => ({
+                value: keyOf(r),
+                label: r.stationName ?? r.stationId,
+              })),
             ]}
           />
           <Select
             value={year}
             onChange={setYear}
-            options={[thisYear - 2, thisYear - 1, thisYear].map((y) => ({ value: y, label: String(y) }))}
+            options={[thisYear - 2, thisYear - 1, thisYear].map((y) => ({
+              value: y,
+              label: String(y),
+            }))}
           />
         </Space>
       }
@@ -111,20 +123,32 @@ const PlanMonthlyChart: React.FC = () => {
             <div style={{ width: '100%', height: 340, marginTop: 8 }}>
               <ResponsiveContainer>
                 <BarChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" interval={0} tick={{ fontSize: 12 }} />
-                  <YAxis tickFormatter={(v: number) => v.toLocaleString('ru-RU')} width={70} />
+                  <CartesianGrid stroke="#EEF0F3" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    interval={0}
+                    tick={{ fontSize: 12, fill: '#6B7280' }}
+                    axisLine={{ stroke: '#E7EAEE' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tickFormatter={(v: number) => v.toLocaleString('ru-RU')}
+                    width={70}
+                    tick={{ fontSize: 12, fill: '#6B7280' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
                   <Tooltip formatter={(v: any, n: any) => [v === null ? '—' : fmt(Number(v)), n]} />
                   <Legend />
-                  <Bar dataKey="plan" name="Reja" fill="#bfbfbf" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="actual" name="Haqiqiy" fill="#1677ff" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="plan" name="Reja" fill="#CBD5E1" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="actual" name="Haqiqiy" fill="#3B82F6" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </>
         )}
       </Spin>
-    </Card>
+    </Panel>
   );
 };
 
