@@ -1,5 +1,6 @@
 import React from 'react';
 import { Tooltip } from 'antd';
+import { DollarOutlined } from '@ant-design/icons';
 import { formatUzs, formatUzsShort } from '../helpers/currency';
 import type { UnifiedSolarRevenue } from '../service/unified-solar.service';
 import { Panel, StatTile } from './kit';
@@ -21,6 +22,7 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ revenue }) => {
   return (
     <Panel
       title="Daromad"
+      icon={<DollarOutlined />}
       extra={
         <Tooltip title="Ishlab chiqarilgan energiya shu narxga ko'paytirilgan. Bu hisoblangan qiymat, haqiqatda tushgan pul emas.">
           <span style={{ fontSize: 13, color: TEXT_MUTED }}>1 kVt·soat = {formatUzs(revenue.pricePerKwhUzs)}</span>
@@ -30,15 +32,15 @@ const RevenueCard: React.FC<RevenueCardProps> = ({ revenue }) => {
       <div
         style={{
           display: 'grid',
-          gap: '24px 32px',
+          gap: 12,
           gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 45%), 1fr))',
-          paddingTop: 4,
+          paddingTop: 14,
         }}
       >
-        <StatTile label="Bugun" value={formatUzs(revenue.today)} />
-        <StatTile label="Shu oy" value={formatUzsShort(revenue.month)} />
-        <StatTile label="Shu yil" value={formatUzsShort(revenue.year)} />
-        <StatTile label="Boshidan beri" value={formatUzsShort(revenue.lifetime)} />
+        <StatTile color="#10B981" label="Bugun" value={formatUzs(revenue.today)} />
+        <StatTile color="#10B981" label="Shu oy" value={formatUzsShort(revenue.month)} />
+        <StatTile color="#10B981" label="Shu yil" value={formatUzsShort(revenue.year)} />
+        <StatTile color="#10B981" label="Boshidan beri" value={formatUzsShort(revenue.lifetime)} />
       </div>
     </Panel>
   );

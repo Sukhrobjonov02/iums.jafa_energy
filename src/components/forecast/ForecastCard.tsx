@@ -10,6 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { CloudOutlined, DollarOutlined, FieldTimeOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { Panel, StatTile, StatusPill } from '../kit';
 import { CHART_ENERGY, CHART_FORECAST, TEXT_MUTED } from '../../theme/tokens';
 import dayjs from 'dayjs';
@@ -149,7 +150,7 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
 
   if (loading) {
     return (
-      <Panel title={header}>
+      <Panel title={header} icon={<CloudOutlined />}>
         <div style={{ textAlign: 'center', padding: '32px 0' }}>
           <Spin />
         </div>
@@ -159,7 +160,7 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
 
   if (failed || !summary || summary.stations === 0 || summary.perDay.length === 0) {
     return (
-      <Panel title={header}>
+      <Panel title={header} icon={<CloudOutlined />}>
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={
@@ -175,6 +176,7 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
   return (
     <Panel
       title={header}
+      icon={<CloudOutlined />}
       extra={
         <Segmented
           value={days}
@@ -189,19 +191,19 @@ const ForecastCard: React.FC<ForecastCardProps> = ({ compact = false }) => {
       <div
         style={{
           display: 'grid',
-          gap: '24px 32px',
+          gap: 12,
           gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 45%), 1fr))',
-          paddingTop: 4,
+          paddingTop: 14,
         }}
       >
-        <StatTile label={`${days} kunda ishlab chiqarish`} value={formatKwh(totals?.kwh)} />
+        <StatTile icon={<ThunderboltOutlined />} color={CHART_FORECAST} label={`${days} kunda ishlab chiqarish`} value={formatKwh(totals?.kwh)} />
         {/* Shortened so the figure holds a 15-day total; the exact one is a hover away. */}
         <Tooltip title={formatUzs(totals?.revenueUzs)}>
           <div>
-            <StatTile label={`${days} kunda daromad`} value={formatUzsShort(totals?.revenueUzs)} />
+            <StatTile icon={<DollarOutlined />} color={CHART_ENERGY} label={`${days} kunda daromad`} value={formatUzsShort(totals?.revenueUzs)} />
           </div>
         </Tooltip>
-        <StatTile label="Kuniga o'rtacha" value={formatKwh((totals?.kwh ?? 0) / Math.max(1, totals?.days ?? 1))} />
+        <StatTile icon={<FieldTimeOutlined />} color="#3B82F6" label="Kuniga o'rtacha" value={formatKwh((totals?.kwh ?? 0) / Math.max(1, totals?.days ?? 1))} />
       </div>
 
       <div style={{ marginTop: 12, display: 'flex', gap: '4px 16px', flexWrap: 'wrap', fontSize: 13, color: TEXT_MUTED }}>

@@ -71,8 +71,8 @@ export const theme: ThemeConfig = {
     Menu: {
       itemBg: 'transparent',
       subMenuItemBg: 'transparent',
-      itemSelectedBg: SUBTLE,
-      itemSelectedColor: TEXT,
+      itemSelectedBg: BRAND_GREEN_SOFT,
+      itemSelectedColor: BRAND_GREEN,
       itemActiveBg: SUBTLE,
       itemHoverBg: SUBTLE,
       itemColor: '#404040',
@@ -101,8 +101,8 @@ export const theme: ThemeConfig = {
       headerBorderRadius: 0,
     },
     Tabs: {
-      inkBarColor: TEXT,
-      itemSelectedColor: TEXT,
+      inkBarColor: BRAND_GREEN,
+      itemSelectedColor: BRAND_GREEN,
       itemHoverColor: TEXT,
       itemColor: TEXT_MUTED,
     },

@@ -1,7 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Input, Segmented, Skeleton, Table, Tooltip, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  CalendarOutlined,
+  ClusterOutlined,
+  FieldTimeOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  ThunderboltOutlined,
+  WarningFilled,
+} from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { unifiedSolarService } from '../../service/unified-solar.service';
 import type { FleetStation, FleetVendor, UnifiedSolarSummary } from '../../service/unified-solar.service';
@@ -12,7 +21,7 @@ import ForecastCard from '../../components/forecast/ForecastCard';
 import RevenueCard from '../../components/RevenueCard';
 import { Panel, StatTile, StatusPill, VendorBadge } from '../../components/kit';
 import { agoUz } from '../../components/kit/time';
-import { HAIRLINE, TEXT, TEXT_MUTED } from '../../theme/tokens';
+import { CHART_ENERGY, CHART_FORECAST, CHART_POWER, HAIRLINE, STATUS_ERROR, STATUS_SUCCESS, TEXT, TEXT_MUTED } from '../../theme/tokens';
 
 const fmt = (n: number, digits = 1) =>
   n.toLocaleString('ru-RU', { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(',', '.');
@@ -208,7 +217,10 @@ const Dashboard: React.FC = () => {
         const low = medianYield > 0 && y < medianYield * 0.6;
         return low ? (
           <Tooltip title="Bugun boshqa stansiyalardan ancha past ishlayapti">
-            <span style={{ color: '#B45309', fontWeight: 500 }}>{fmt(y, 2)}</span>
+            <span style={{ color: '#B45309', fontWeight: 600 }}>
+              <WarningFilled style={{ marginRight: 4 }} />
+              {fmt(y, 2)}
+            </span>
           </Tooltip>
         ) : (
           fmt(y, 2)
@@ -217,22 +229,22 @@ const Dashboard: React.FC = () => {
     },
   ];
 
-  const statusTabs: { key: StatusFilter; label: string; count: number }[] = [
+  const statusTabs: { key: StatusFilter; label: string; count: number; dot?: string }[] = [
     { key: 'all', label: 'Hammasi', count: counts.all },
-    { key: 'online', label: 'Onlayn', count: counts.online },
-    { key: 'offline', label: 'Oflayn', count: counts.offline },
-    ...(hasAlarmCounts ? [{ key: 'alarms' as StatusFilter, label: 'Alarmli', count: counts.alarms }] : []),
+    { key: 'online', label: 'Onlayn', count: counts.online, dot: STATUS_SUCCESS },
+    { key: 'offline', label: 'Oflayn', count: counts.offline, dot: '#9CA3AF' },
+    ...(hasAlarmCounts ? [{ key: 'alarms' as StatusFilter, label: 'Alarmli', count: counts.alarms, dot: STATUS_ERROR }] : []),
   ];
 
   return (
     <div style={{ display: 'grid', gap: 40, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <div style={{ display: 'grid', gap: 20, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         {/* Fleet figures */}
-        <div style={{ display: 'grid', gap: '24px 32px', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 45%), 1fr))' }}>
-          <StatTile label="Hozir" value={fmt(solarData.totalCurrentPower, 1)} unit="kW" />
-          <StatTile label="Bugun" value={fmt(solarData.totalEnergyToday, 1)} unit="kWh" />
-          <StatTile label="Shu oy" value={fmt(solarData.totalEnergyMonth / 1000, 2)} unit="MWh" />
-          <StatTile label="Boshidan beri" value={fmt(solarData.totalEnergyLifetime / 1000, 1)} unit="MWh" />
+        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 45%), 1fr))' }}>
+          <StatTile icon={<ThunderboltOutlined />} color={CHART_POWER} label="Hozir" value={fmt(solarData.totalCurrentPower, 1)} unit="kW" />
+          <StatTile icon={<FieldTimeOutlined />} color={CHART_ENERGY} label="Bugun" value={fmt(solarData.totalEnergyToday, 1)} unit="kWh" />
+          <StatTile icon={<CalendarOutlined />} color="#8B5CF6" label="Shu oy" value={fmt(solarData.totalEnergyMonth / 1000, 2)} unit="MWh" />
+          <StatTile icon={<ClusterOutlined />} color={CHART_FORECAST} label="Boshidan beri" value={fmt(solarData.totalEnergyLifetime / 1000, 1)} unit="MWh" />
         </div>
 
         {/* Freshness and refresh */}
@@ -248,6 +260,7 @@ const Dashboard: React.FC = () => {
       {/* Every plant, every vendor */}
       <Panel
         title="Stansiyalar"
+        icon={<AppstoreOutlined />}
         bodyPadding={0}
         extra={
           <Input
@@ -290,9 +303,14 @@ const Dashboard: React.FC = () => {
                     fontSize: 14,
                     fontWeight: active ? 600 : 400,
                     color: active ? TEXT : TEXT_MUTED,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
                   }}
                 >
-                  {tab.label} {tab.count}
+                  {tab.dot && <span style={{ width: 7, height: 7, borderRadius: '50%', background: tab.dot }} />}
+                  {tab.label}
+                  <strong style={{ color: tab.key === 'alarms' && tab.count > 0 ? '#B91C1C' : undefined }}>{tab.count}</strong>
                 </button>
               );
             })}
