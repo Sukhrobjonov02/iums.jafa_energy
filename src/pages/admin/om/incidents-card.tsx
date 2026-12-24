@@ -30,7 +30,7 @@ const { Text } = Typography;
 const TASHKENT_MS = 5 * 3_600_000;
 const formatTime = (t: string): string => {
   const d = new Date(new Date(t).getTime() + TASHKENT_MS).toISOString();
-  return `${d.slice(8, 10)}.${d.slice(5, 7)} ${d.slice(11, 16)}`;
+  return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)} ${d.slice(11, 16)}`;
 };
 const fromPicker = (d: Dayjs | null | undefined) => (d ? `${d.format('YYYY-MM-DDTHH:mm')}:00+05:00` : null);
 const toPicker = (iso: string | null) => (iso ? dayjs(new Date(new Date(iso).getTime() + TASHKENT_MS).toISOString().slice(0, 16)) : null);

@@ -52,7 +52,7 @@ const tashkentToday = () => new Date(Date.now() + TASHKENT_MS).toISOString().sli
 /** "12.10 14:30" in Tashkent time whatever the viewer's clock says. */
 const formatTime = (t: number | string): string => {
   const d = new Date(new Date(t).getTime() + TASHKENT_MS).toISOString();
-  return `${d.slice(8, 10)}.${d.slice(5, 7)} ${d.slice(11, 16)}`;
+  return `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)} ${d.slice(11, 16)}`;
 };
 const formatDate = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 const formatHours = (minutes: number) =>
